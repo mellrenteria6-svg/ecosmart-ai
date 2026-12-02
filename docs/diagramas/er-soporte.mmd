@@ -1,0 +1,75 @@
+%% Diagrama ER de soporte: cuentas, acceso, configuración y notificaciones — EcoSmart AI (PostgreSQL). Editable en https://mermaid.live
+erDiagram
+  usuario {
+    uuid id PK
+    smallint campus_id FK
+    text nombre
+    citext correo UK
+    rol_usuario rol
+    text institucion_id FK
+  }
+  institucion {
+    text id PK
+    text nombre
+    text siglas UK
+  }
+  institucion_dominio {
+    citext dominio PK
+    text institucion_id FK
+  }
+  dominio_interno {
+    rol_usuario rol PK
+    citext dominio UK
+  }
+  campus {
+    smallint id PK
+    text nombre
+    citext dominio_institucional UK
+  }
+  configuracion {
+    smallint campus_id PK,FK
+    text modelo_version
+  }
+  token {
+    text token PK
+    uuid usuario_id FK
+    tipo_token tipo
+  }
+  sesion {
+    uuid id PK
+    uuid usuario_id FK
+    text token_hash UK
+  }
+  equipo_confianza {
+    uuid id PK
+    uuid usuario_id FK
+    text token_hash UK
+  }
+  suscripcion_push {
+    uuid id PK
+    uuid usuario_id FK
+    text endpoint UK
+  }
+  notificacion {
+    uuid id PK
+    uuid usuario_id FK
+    text titulo
+  }
+  correo_simulado {
+    uuid id PK
+  }
+  auditoria {
+    bigint id PK
+    uuid actor_id FK
+    text accion
+  }
+  usuario |o--o{ auditoria : "actor_id"
+  campus ||--o{ configuracion : "campus_id"
+  usuario ||--o{ equipo_confianza : "usuario_id"
+  institucion ||--o{ institucion_dominio : "institucion_id"
+  usuario ||--o{ notificacion : "usuario_id"
+  usuario ||--o{ sesion : "usuario_id"
+  usuario ||--o{ suscripcion_push : "usuario_id"
+  usuario ||--o{ token : "usuario_id"
+  institucion ||--o{ usuario : "institucion_id"
+  campus ||--o{ usuario : "campus_id"

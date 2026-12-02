@@ -1,0 +1,116 @@
+%% Diagrama ER principal: reciclaje, validación, EcoPoints y canjes — EcoSmart AI (PostgreSQL). Editable en https://mermaid.live
+erDiagram
+  institucion {
+    text id PK
+    text nombre
+    text siglas UK
+  }
+  usuario {
+    uuid id PK
+    smallint campus_id FK
+    text nombre
+    citext correo UK
+    rol_usuario rol
+    text institucion_id FK
+  }
+  punto_reciclaje {
+    text id PK
+    smallint campus_id FK
+    text nombre
+    text codigo_qr UK
+    estado_punto estado
+  }
+  categoria_residuo {
+    text id PK
+    text nombre UK
+  }
+  categoria_version {
+    text categoria_id PK,FK
+    int version PK
+    uuid creado_por FK
+  }
+  punto_categoria {
+    text punto_id PK,FK
+    text categoria_id PK,FK
+  }
+  asignacion_recolector {
+    uuid id PK
+    uuid recolector_id FK
+    text punto_id FK
+  }
+  reciclaje {
+    uuid id PK
+    text idempotency_key UK
+    uuid usuario_id FK
+    text punto_id FK
+    text categoria_id FK
+    text categoria_ia FK
+    numeric confianza_ia
+    text modelo_version
+    numeric cantidad_reportada
+    int categoria_version FK
+    int puntos_estimados
+    estado_reciclaje estado
+    uuid validado_por FK
+    uuid lote_id FK
+  }
+  lote_validacion {
+    uuid id PK
+    text punto_id FK
+    uuid recolector_id FK
+  }
+  movimiento_puntos {
+    uuid id PK
+    uuid usuario_id FK
+    tipo_movimiento tipo
+    int puntos
+  }
+  recompensa {
+    text id PK
+    text nombre
+    int costo
+    int stock
+    tipo_recompensa tipo
+    uuid aliado_id FK
+  }
+  canje {
+    uuid id PK
+    text idempotency_key UK
+    uuid usuario_id FK
+    text recompensa_id FK
+    text codigo UK
+    int costo
+    estado_canje estado
+    uuid entregado_por FK
+  }
+  alerta_fraude {
+    uuid id PK
+    uuid usuario_id FK
+    uuid reciclaje_id FK
+    estado_alerta estado
+    uuid resuelto_por FK
+  }
+  usuario |o--o{ alerta_fraude : "resuelto_por"
+  usuario ||--o{ alerta_fraude : "usuario_id"
+  reciclaje |o--o{ alerta_fraude : "reciclaje_id"
+  punto_reciclaje ||--o{ asignacion_recolector : "punto_id"
+  usuario ||--o{ asignacion_recolector : "recolector_id"
+  usuario |o--o{ canje : "entregado_por"
+  recompensa ||--o{ canje : "recompensa_id"
+  usuario ||--o{ canje : "usuario_id"
+  categoria_residuo ||--o{ categoria_version : "categoria_id"
+  usuario |o--o{ categoria_version : "creado_por"
+  usuario ||--o{ lote_validacion : "recolector_id"
+  punto_reciclaje ||--o{ lote_validacion : "punto_id"
+  usuario ||--o{ movimiento_puntos : "usuario_id"
+  punto_reciclaje ||--o{ punto_categoria : "punto_id"
+  categoria_residuo ||--o{ punto_categoria : "categoria_id"
+  usuario ||--o{ reciclaje : "usuario_id"
+  punto_reciclaje ||--o{ reciclaje : "punto_id"
+  categoria_residuo ||--o{ reciclaje : "categoria_id"
+  categoria_residuo ||--o{ reciclaje : "categoria_ia"
+  usuario |o--o{ reciclaje : "validado_por"
+  lote_validacion |o--o{ reciclaje : "lote_id"
+  categoria_version ||--o{ reciclaje : "tarifa congelada"
+  usuario |o--o{ recompensa : "aliado_id"
+  institucion ||--o{ usuario : "institucion_id"

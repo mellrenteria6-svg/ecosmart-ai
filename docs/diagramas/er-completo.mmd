@@ -1,0 +1,284 @@
+%% Diagrama entidad-relación de EcoSmart AI (PostgreSQL 18, migraciones 002–011).
+%% Generado desde la base de datos real. Editable en https://mermaid.live
+erDiagram
+  alerta_fraude {
+    uuid id PK
+    text regla
+    text evidencia
+    uuid usuario_id FK
+    uuid reciclaje_id FK
+    estado_alerta estado
+    text resolucion
+    uuid resuelto_por FK
+    timestamptz creado_en
+    timestamptz resuelto_en
+  }
+  asignacion_recolector {
+    uuid id PK
+    uuid recolector_id FK
+    text punto_id FK
+    date desde
+    date hasta
+    text horario
+    bool activa
+    timestamptz creado_en
+  }
+  auditoria {
+    bigint id PK
+    uuid actor_id FK
+    text accion
+    text entidad
+    text entidad_id
+    text detalle
+    timestamptz creado_en
+  }
+  campus {
+    smallint id PK
+    text nombre
+    citext dominio_institucional UK
+    text zona_horaria
+  }
+  canje {
+    uuid id PK
+    text idempotency_key UK
+    uuid usuario_id FK
+    text recompensa_id FK
+    text codigo UK
+    int costo
+    estado_canje estado
+    timestamptz creado_en
+    timestamptz vence_en
+    timestamptz entregado_en
+    uuid entregado_por FK
+    bool devuelto
+    bool ganador
+  }
+  categoria_residuo {
+    text id PK
+    text nombre UK
+    text descripcion
+    text unidad
+    numeric puntos_por_unidad
+    numeric minimo
+    numeric maximo
+    int version
+    text color
+    bool activa
+    numeric co2_kg_por_unidad
+    numeric agua_l_por_unidad
+    numeric energia_kwh_por_unidad
+  }
+  categoria_version {
+    text categoria_id PK,FK
+    int version PK
+    text unidad
+    numeric puntos_por_unidad
+    numeric minimo
+    numeric maximo
+    timestamptz vigente_desde
+    uuid creado_por FK
+  }
+  configuracion {
+    smallint campus_id PK,FK
+    smallint tope_diario
+    numeric umbral_confianza
+    smallint horas_vencimiento_canje
+    smallint dias_retencion_fotos
+    text modelo_version
+    text factor_impacto_version
+    timestamptz actualizado_en
+  }
+  correo_simulado {
+    uuid id PK
+    citext para
+    text asunto
+    text cuerpo
+    text enlace
+    timestamptz creado_en
+    timestamptz enviado_en
+    int intentos
+    text error
+  }
+  dominio_interno {
+    rol_usuario rol PK
+    citext dominio UK
+  }
+  equipo_confianza {
+    uuid id PK
+    uuid usuario_id FK
+    text token_hash UK
+    text agente
+    timestamptz creado_en
+    timestamptz vence_en
+    timestamptz usado_en
+  }
+  institucion {
+    text id PK
+    text nombre
+    text siglas UK
+    bool activa
+  }
+  institucion_dominio {
+    citext dominio PK
+    text institucion_id FK
+  }
+  lote_validacion {
+    uuid id PK
+    text punto_id FK
+    uuid recolector_id FK
+    int validados
+    int rechazados
+    timestamptz creado_en
+  }
+  movimiento_puntos {
+    uuid id PK
+    uuid usuario_id FK
+    tipo_movimiento tipo
+    int puntos
+    text referencia_id
+    text descripcion
+    timestamptz creado_en
+  }
+  notificacion {
+    uuid id PK
+    uuid usuario_id FK
+    text titulo
+    text mensaje
+    bool leida
+    timestamptz creado_en
+  }
+  punto_categoria {
+    text punto_id PK,FK
+    text categoria_id PK,FK
+  }
+  punto_reciclaje {
+    text id PK
+    smallint campus_id FK
+    text nombre
+    text ubicacion
+    text codigo_qr UK
+    estado_punto estado
+    bool visible
+    numeric mapa_x
+    numeric mapa_y
+  }
+  reciclaje {
+    uuid id PK
+    text idempotency_key UK
+    uuid usuario_id FK
+    text punto_id FK
+    text categoria_id FK
+    text categoria_ia FK
+    numeric confianza_ia
+    text modelo_version
+    bool corregido_por_usuario
+    numeric cantidad_reportada
+    numeric cantidad_final
+    text motivo_cantidad
+    text unidad
+    numeric puntos_por_unidad
+    int categoria_version FK
+    int puntos_estimados
+    estado_reciclaje estado
+    text motivo_revision
+    text motivo_rechazo
+    text foto_url
+    character foto_hash
+    timestamptz creado_en
+    timestamptz validado_en
+    uuid validado_por FK
+    uuid lote_id FK
+  }
+  recompensa {
+    text id PK
+    text nombre
+    text descripcion
+    int costo
+    int stock
+    date vigencia_desde
+    date vigencia_hasta
+    text responsable
+    text procedencia
+    tipo_recompensa tipo
+    uuid aliado_id FK
+    bool activa
+    bool sorteo_realizado
+    text emoji
+  }
+  sesion {
+    uuid id PK
+    uuid usuario_id FK
+    int sesion_version
+    timestamptz creada_en
+    timestamptz expira_en
+    text token_hash UK
+  }
+  suscripcion_push {
+    uuid id PK
+    uuid usuario_id FK
+    text endpoint UK
+    text p256dh
+    text auth
+    text agente
+    timestamptz creado_en
+  }
+  token {
+    text token PK
+    uuid usuario_id FK
+    tipo_token tipo
+    timestamptz vence_en
+    bool usado
+  }
+  usuario {
+    uuid id PK
+    smallint campus_id FK
+    text nombre
+    citext correo UK
+    text facultad
+    rol_usuario rol
+    text password_hash
+    bool verificado
+    bool bloqueado
+    smallint intentos_fallidos
+    timestamptz bloqueo_temporal_hasta
+    int sesion_version
+    bool ranking_anonimo
+    bool consentimiento_privacidad
+    timestamptz creado_en
+    text institucion_id FK
+    timestamptz eliminado_en
+  }
+  usuario |o--o{ alerta_fraude : "resuelto_por"
+  usuario ||--o{ alerta_fraude : "usuario_id"
+  reciclaje |o--o{ alerta_fraude : "reciclaje_id"
+  punto_reciclaje ||--o{ asignacion_recolector : "punto_id"
+  usuario ||--o{ asignacion_recolector : "recolector_id"
+  usuario |o--o{ auditoria : "actor_id"
+  usuario |o--o{ canje : "entregado_por"
+  recompensa ||--o{ canje : "recompensa_id"
+  usuario ||--o{ canje : "usuario_id"
+  categoria_residuo ||--o{ categoria_version : "categoria_id"
+  usuario |o--o{ categoria_version : "creado_por"
+  campus ||--o{ configuracion : "campus_id"
+  usuario ||--o{ equipo_confianza : "usuario_id"
+  institucion ||--o{ institucion_dominio : "institucion_id"
+  usuario ||--o{ lote_validacion : "recolector_id"
+  punto_reciclaje ||--o{ lote_validacion : "punto_id"
+  usuario ||--o{ movimiento_puntos : "usuario_id"
+  usuario ||--o{ notificacion : "usuario_id"
+  punto_reciclaje ||--o{ punto_categoria : "punto_id"
+  categoria_residuo ||--o{ punto_categoria : "categoria_id"
+  campus ||--o{ punto_reciclaje : "campus_id"
+  usuario ||--o{ reciclaje : "usuario_id"
+  punto_reciclaje ||--o{ reciclaje : "punto_id"
+  categoria_residuo ||--o{ reciclaje : "categoria_id"
+  categoria_residuo ||--o{ reciclaje : "categoria_ia"
+  usuario |o--o{ reciclaje : "validado_por"
+  lote_validacion |o--o{ reciclaje : "lote_id"
+  categoria_version ||--o{ reciclaje : "tarifa congelada"
+  usuario |o--o{ recompensa : "aliado_id"
+  usuario ||--o{ sesion : "usuario_id"
+  usuario ||--o{ suscripcion_push : "usuario_id"
+  usuario ||--o{ token : "usuario_id"
+  institucion ||--o{ usuario : "institucion_id"
+  campus ||--o{ usuario : "campus_id"
