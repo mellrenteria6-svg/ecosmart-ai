@@ -55,3 +55,11 @@ Generados desde la base de datos real (PostgreSQL 18, migraciones 002–011): 24
 
 Además hay 5 vistas para reportes (`v_saldo_usuario`, `v_ecoranking_mes`, `v_ranking_universidades`,
 `v_material_por_categoria`, `v_fotos_por_vencer`) que no son tablas y no aparecen en el diagrama.
+
+# Diagramas de componentes
+
+Un diagrama por módulo (`componentes-1` a `componentes-5`), cada uno con tres vistas:
+**General / Resumido** (círculo = interfaz que el componente ofrece, semicírculo = interfaz que necesita),
+**Detallado / Ampliado** (las operaciones de cada interfaz) y **Consolidado** (todo dentro del componente).
+
+Para regenerarlos: `node docs/diagramas/generar-componentes.mjs docs/diagramas .`
