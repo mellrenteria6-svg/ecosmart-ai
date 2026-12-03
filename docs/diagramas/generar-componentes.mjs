@@ -9,6 +9,7 @@ const sharp = require('sharp')
 
 const persistencia = { req: 'IPersistencia', reqArchivo: 'server/db.ts', reqOps: ['cargarUsuarios(cliente)', 'cargarDb(cliente)', 'guardarCambios(cliente, antes, despues)'] }
 const movimientos = { req: 'IMovimientos', reqArchivo: 'src/data/store.ts', reqOps: ['registrarMovimiento(db, movimiento)', 'notificar(db, usuarioId, titulo, mensaje)', 'auditar(db, actorId, accion, entidad, entidadId, detalle)'] }
+const auditoria = { req: 'IAuditoria', reqArchivo: 'src/data/store.ts', reqOps: ['requiereRol(db, usuarioId, ...roles)', 'auditar(db, actorId, accion, entidad, entidadId, detalle)'] }
 const modulos = [
   {
     archivo: 'componentes-1-acceso-y-correo',
@@ -68,6 +69,66 @@ const modulos = [
       { nombre: 'Reporte Service', archivo: 'src/data/reportes.ts', prov: 'IReporte',
         provOps: ['generar(db, filtros)', 'aCsv(definicion, resultado, filtros, descripcion)', 'exportarPdf()'],
         req: 'IConsultaReporte', reqArchivo: 'src/data/reportes.ts', reqOps: ['reciclajesFiltrados(db, filtros)', 'rango(filtros)', 'deInstitucion(db, filtros)'] },
+    ],
+  },
+  {
+    archivo: 'componentes-6-usuarios-y-puntos',
+    titulo: 'Módulo de Usuarios y Puntos (Administración)',
+    comps: [
+      { nombre: 'Usuario Service', archivo: 'src/data/store.ts', prov: 'IUsuario',
+        provOps: ['cambiarRol(adminId, usuarioId, rol)', 'cambiarBloqueo(adminId, usuarioId, bloquear, motivo)', 'guardarInstitucion(adminId, datos)', 'institucionParaRegistro(db, correo)', 'eliminarMiCuenta(password)'],
+        req: 'ISesiones', reqArchivo: 'server/auth.ts', reqOps: ['usuarioDeToken(token)', 'comprobarPassword(usuarioId, password)', 'invalidarCredenciales(usuarioId)'] },
+      { nombre: 'Punto Service', archivo: 'src/data/store.ts, Visual.tsx', prov: 'IPunto',
+        provOps: ['guardarPunto(adminId, datos)', 'puntoPorCodigo(codigo)', 'enlaceQr(codigo)', 'Qr(valor, tamano, etiqueta)', 'MapaCampus(puntos, seleccionado)'],
+        ...auditoria },
+    ],
+  },
+  {
+    archivo: 'componentes-7-configuracion-y-alertas',
+    titulo: 'Módulo de Configuración y Alertas (Administración)',
+    comps: [
+      { nombre: 'Configuracion Service', archivo: 'src/data/store.ts', prov: 'IConfiguracion',
+        provOps: ['crearCategoria(adminId, datos)', 'actualizarCategoria(adminId, id, cambios)', 'eliminarCategoria(adminId, id)', 'reactivarCategoria(adminId, id)', 'actualizarConfig(adminId, cambios)', 'aplicarRetencionFotos()'],
+        ...auditoria },
+      { nombre: 'Alerta Service', archivo: 'src/data/store.ts', prov: 'IAlerta',
+        provOps: ['crearAlerta(db, alerta)', 'resolverAlerta(adminId, id, estado, resolucion)'],
+        req: 'IHuella', reqArchivo: 'src/data/store.ts', reqOps: ['huellaNumerica(huella)', 'distanciaHamming(a, b)'] },
+    ],
+  },
+  {
+    archivo: 'componentes-8-servidor',
+    titulo: 'Módulo del Servidor (API y vistas por rol)',
+    comps: [
+      { nombre: 'API REST', archivo: 'server/app.ts', prov: 'IApiRest',
+        provOps: ['GET /api/salud', 'GET /api/estado', 'GET /api/foto/:id', 'POST /api/accion/:nombre', 'POST /api/push/suscribir', 'POST /api/cuenta/eliminar', 'PUT /api/admin/dominios', 'POST /api/admin/cuentas'],
+        req: 'IControlCarga', reqArchivo: 'server/app.ts', reqOps: ['limite(maximo, ventanaMs)', 'leerParaConsulta()', 'procesarPendientes()', 'ejecutarLote(lote)', 'olvidarMemoria()'] },
+      { nombre: 'Vista por rol', archivo: 'server/vista.ts', prov: 'IVista',
+        provOps: ['vistaPara(db, usuario, rankings, resumen)', 'puedeVerFoto(db, usuario, reciclaje)', 'resumenPublico(db)', 'indicesPorUsuario(db)'],
+        req: 'IRanking', reqArchivo: 'src/data/analitica.ts', reqOps: ['calcularRankingsCompletos(db)', 'recortarRankings(completos, yoId, institucionId)'] },
+    ],
+  },
+  {
+    archivo: 'componentes-9-datos',
+    titulo: 'Módulo de Datos (base de datos)',
+    comps: [
+      { nombre: 'Persistencia', archivo: 'server/db.ts', prov: 'IPersistencia',
+        provOps: ['cargarUsuarios(cliente)', 'cargarDb(cliente)', 'guardarCambios(cliente, antes, despues)', 'leerFoto(id)'],
+        req: 'Pool (pg)', reqArchivo: '«external» PostgreSQL 18', reqOps: ['connect()', 'query(sql, valores)', 'release()'] },
+      { nombre: 'Migraciones', archivo: 'server/migrar.ts', prov: 'IMigracion',
+        provOps: ['npm run db:migrar', 'instalar schema.sql y seed.sql (base vacía)', 'aplicar db/migraciones/002 … 011', 'anotar en migracion_aplicada'],
+        req: 'Pool (pg)', reqArchivo: '«external» PostgreSQL 18', reqOps: ['connect()', 'query(sql)', 'end()'] },
+    ],
+  },
+  {
+    archivo: 'componentes-10-navegador',
+    titulo: 'Módulo del Navegador (IA y trabajo sin conexión)',
+    comps: [
+      { nombre: 'Worker de IA', archivo: 'src/lib/ia.worker.ts', prov: 'IMensajesWorker',
+        provOps: ["onmessage({ tipo: 'precargar' })", "onmessage({ tipo: 'clasificar', imagen })", "postMessage({ tipo: 'progreso' | 'listo' | 'resultado' | 'error' })", 'cargar()'],
+        req: 'Transformers.js', reqArchivo: '«external» Hugging Face (modelo CLIP)', reqOps: ['AutoProcessor.from_pretrained(modelo)', 'CLIPVisionModelWithProjection.from_pretrained(modelo)', 'RawImage.fromURL(imagen)'] },
+      { nombre: 'Service Worker', archivo: 'public/sw.js', prov: 'IServiceWorker',
+        provOps: ['install(evento)', 'activate(evento)', 'fetch(evento)', 'push(evento)', 'notificationclick(evento)'],
+        req: 'APIs del navegador', reqArchivo: '«external» Cache Storage y Notificaciones', reqOps: ['caches.open(nombre)', 'caches.match(peticion)', 'registration.showNotification(titulo, opciones)', 'clients.openWindow(url)'] },
     ],
   },
 ]

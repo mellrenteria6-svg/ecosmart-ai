@@ -58,7 +58,7 @@ Además hay 5 vistas para reportes (`v_saldo_usuario`, `v_ecoranking_mes`, `v_ra
 
 # Diagramas de componentes
 
-Un diagrama por módulo (`componentes-1` a `componentes-5`), cada uno con tres vistas:
+Un diagrama por módulo (`componentes-1` a `componentes-10`, 20 componentes en total), cada uno con tres vistas:
 **General / Resumido** (círculo = interfaz que el componente ofrece, semicírculo = interfaz que necesita),
 **Detallado / Ampliado** (las operaciones de cada interfaz) y **Consolidado** (todo dentro del componente).
 
