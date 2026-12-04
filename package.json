@@ -20,8 +20,7 @@
     "ia:embeddings": "tsx scripts/generar-embeddings-ia.ts",
     "ia:evaluar": "tsx scripts/evaluar-ia.ts",
     "ia:entrenar": "tsx scripts/entrenar-ia.ts",
-    "start": "tsx server/migrar.ts && tsx server/index.ts",
-    "nube:claves": "node scripts/claves-nube.mjs"
+    "start": "tsx server/migrar.ts && tsx server/index.ts"
   },
   "dependencies": {
     "@huggingface/transformers": "^4.3.2",

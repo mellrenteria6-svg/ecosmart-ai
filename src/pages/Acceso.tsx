@@ -51,7 +51,6 @@ function MarcoAcceso({ titulo, subtitulo, children }: { titulo: ReactNode; subti
 }
 
 function enfocarAlMontar() {
-  // devuelve un ref que enfoca el primer campo
   return (el: HTMLInputElement | null) => el?.focus()
 }
 
@@ -63,7 +62,6 @@ export function Ingresar() {
   const cuentaEliminada = useRuta().query.get('eliminada') === '1'
   const { error, cargando, ejecutar } = useAccion()
 
-  // Sin códigos al entrar: el único código es el de cambiar la contraseña
   async function enviar(e: FormEvent) {
     e.preventDefault()
     const r = await ejecutar(() => iniciarSesion(correo, password))
@@ -97,16 +95,13 @@ export function Registro() {
   const { db } = useStore()
   const [f, setF] = useState({ nombre: '', correo: '', facultad: FACULTADES[0], password: '', consentimiento: false })
   const { error, cargando, ejecutar } = useAccion()
-  // Universidades con dominio propio; "Invitados" recibe cualquier otro correo si está activa
   const activas = db.instituciones.filter((i) => i.activa && i.dominios.length > 0)
   const invitados = db.instituciones.some((i) => i.id === INSTITUCION_INVITADOS && i.activa)
-  // "ESPOL, ECOTEC, UCSG o UEES" (la universidad de demostración no se anuncia)
   const siglas = activas.filter((i) => i.id !== 'inst-demo').map((i) => i.siglas)
   const listaUniversidades = siglas.length > 1 ? `${siglas.slice(0, -1).join(', ')} o ${siglas.at(-1)}` : siglas.join('')
   const detectada = f.correo.includes('@') ? institucionPorCorreo(db, f.correo) : undefined
   const dominioEscrito = f.correo.split('@')[1] ?? ''
 
-  // Sin verificación por correo: al registrarse entra de inmediato
   async function enviar(e: FormEvent) {
     e.preventDefault()
     const u = await ejecutar(() => registrar(f))
@@ -194,8 +189,6 @@ export function Verificar() {
   )
 }
 
-// Cambiar o recuperar la contraseña: es el único momento en que se pide un código por correo
-// a cualquier cuenta (además del segundo factor del administrador y el aliado en un equipo nuevo).
 export function Recuperar() {
   const ruta = useRuta()
   const [correo, setCorreo] = useState(ruta.query.get('correo') ?? '')

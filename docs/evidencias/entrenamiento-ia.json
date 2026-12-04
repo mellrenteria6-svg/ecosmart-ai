@@ -1,37 +1,43 @@
 {
-  "fecha": "2026-11-24T14:57:30.072Z",
-  "version": "clip-vit-b32-q8-sonda-1.1",
+  "fecha": "2026-12-03T16:10:05.750Z",
+  "version": "clip-vit-b32-q8-sonda-1.2",
   "nota": "Estimación con las fotos de práctica dejando una fuera. No es la evaluación formal de RNF11, que requiere fotos nuevas en ia/evaluacion.",
   "fotos": {
-    "usadas": 68,
+    "usadas": 81,
+    "noResiduos": 0,
     "omitidas": [
       "cat-pet/WhatsApp Image 2026-11-23 at 1.15.28 PM (1).jpeg",
       "cat-pet/WhatsApp Image 2026-11-23 at 12.11.47 PM (2).jpeg",
       "cat-lata/WhatsApp Image 2026-11-23 at 1.15.28 PM (1).jpeg",
       "cat-plastico/WhatsApp Image 2026-11-23 at 12.11.47 PM (2).jpeg"
     ],
-    "huellaSha256": "3250a38509b7be54e67c56840b318bcc70721608001072b197f5d05e5ca1c63c"
+    "huellaSha256": "b84f596dbd85c164b01dfe0157931319e11e39dc976d7cc84d50d6144e5f2f87"
   },
   "soloTexto": {
-    "f1Macro": 0.7338,
+    "f1Macro": 0.7066,
     "recall": {
       "cat-pet": 0.75,
-      "cat-papel": 0.9,
-      "cat-vidrio": 0.4,
-      "cat-lata": 0.5833,
-      "cat-tetra": 0.9167,
-      "cat-plastico": 0.8333
+      "cat-papel": 0.8333,
+      "cat-vidrio": 0.4167,
+      "cat-lata": 0.5,
+      "cat-tetra": 0.8,
+      "cat-plastico": 0.8333,
+      "cat-pilas": 0,
+      "ninguno": 0
     }
   },
+  "residuosRechazadosPorError": 2,
   "textoMasFotos": {
-    "f1Macro": 0.7636,
+    "f1Macro": 0.7641,
     "recall": {
       "cat-pet": 0.6667,
-      "cat-papel": 0.9,
-      "cat-vidrio": 0.5,
-      "cat-lata": 0.8333,
-      "cat-tetra": 0.9167,
-      "cat-plastico": 0.75
+      "cat-papel": 0.8889,
+      "cat-vidrio": 0.5833,
+      "cat-lata": 0.75,
+      "cat-tetra": 0.8667,
+      "cat-plastico": 0.75,
+      "cat-pilas": 0,
+      "ninguno": 0
     },
     "matrizConfusion": {
       "cat-pet": {
@@ -40,39 +46,49 @@
         "cat-vidrio": 2,
         "cat-lata": 1,
         "cat-tetra": 0,
-        "cat-plastico": 1
+        "cat-plastico": 1,
+        "cat-pilas": 0,
+        "ninguno": 0
       },
       "cat-papel": {
         "cat-pet": 0,
-        "cat-papel": 9,
+        "cat-papel": 16,
         "cat-vidrio": 0,
         "cat-lata": 0,
         "cat-tetra": 0,
-        "cat-plastico": 1
+        "cat-plastico": 2,
+        "cat-pilas": 0,
+        "ninguno": 0
       },
       "cat-vidrio": {
         "cat-pet": 4,
         "cat-papel": 0,
-        "cat-vidrio": 5,
+        "cat-vidrio": 7,
         "cat-lata": 0,
         "cat-tetra": 0,
-        "cat-plastico": 1
+        "cat-plastico": 1,
+        "cat-pilas": 0,
+        "ninguno": 0
       },
       "cat-lata": {
         "cat-pet": 1,
         "cat-papel": 0,
         "cat-vidrio": 1,
-        "cat-lata": 10,
+        "cat-lata": 9,
         "cat-tetra": 0,
-        "cat-plastico": 0
+        "cat-plastico": 0,
+        "cat-pilas": 0,
+        "ninguno": 1
       },
       "cat-tetra": {
         "cat-pet": 0,
         "cat-papel": 1,
         "cat-vidrio": 0,
         "cat-lata": 0,
-        "cat-tetra": 11,
-        "cat-plastico": 0
+        "cat-tetra": 13,
+        "cat-plastico": 0,
+        "cat-pilas": 0,
+        "ninguno": 1
       },
       "cat-plastico": {
         "cat-pet": 2,
@@ -80,7 +96,29 @@
         "cat-vidrio": 0,
         "cat-lata": 0,
         "cat-tetra": 0,
-        "cat-plastico": 9
+        "cat-plastico": 9,
+        "cat-pilas": 0,
+        "ninguno": 0
+      },
+      "cat-pilas": {
+        "cat-pet": 0,
+        "cat-papel": 0,
+        "cat-vidrio": 0,
+        "cat-lata": 0,
+        "cat-tetra": 0,
+        "cat-plastico": 0,
+        "cat-pilas": 0,
+        "ninguno": 0
+      },
+      "ninguno": {
+        "cat-pet": 0,
+        "cat-papel": 0,
+        "cat-vidrio": 0,
+        "cat-lata": 0,
+        "cat-tetra": 0,
+        "cat-plastico": 0,
+        "cat-pilas": 0,
+        "ninguno": 0
       }
     }
   },
@@ -104,6 +142,11 @@
       "real": "cat-pet",
       "predicha": "cat-vidrio",
       "archivo": "cat-pet/images.jpg"
+    },
+    {
+      "real": "cat-papel",
+      "predicha": "cat-plastico",
+      "archivo": "cat-papel/8.webp"
     },
     {
       "real": "cat-papel",
@@ -142,12 +185,22 @@
     },
     {
       "real": "cat-lata",
+      "predicha": "ninguno",
+      "archivo": "cat-lata/dfgg.jpg"
+    },
+    {
+      "real": "cat-lata",
       "predicha": "cat-pet",
       "archivo": "cat-lata/r6.webp"
     },
     {
       "real": "cat-tetra",
       "predicha": "cat-papel",
+      "archivo": "cat-tetra/55.jpg"
+    },
+    {
+      "real": "cat-tetra",
+      "predicha": "ninguno",
       "archivo": "cat-tetra/images.jpg"
     },
     {

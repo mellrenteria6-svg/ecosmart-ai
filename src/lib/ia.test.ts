@@ -1,4 +1,3 @@
-// Pruebas del cálculo de la IA (RNF11): puntaje zero-shot y métricas de la evaluación formal.
 import { describe, expect, it } from 'vitest'
 import EMBEDDINGS from './ia-embeddings.json'
 import { VERSION_MODELO, normalizar, puntuar } from './ia-puntaje'
@@ -30,7 +29,6 @@ describe('Puntaje zero-shot (RF09)', () => {
 })
 
 describe('Métricas de la evaluación formal (RNF11)', () => {
-  // 10 fotos por clase: A acierta 9 (1 → B); B acierta 8 (2 → A)
   const pares = [
     ...Array.from({ length: 9 }, () => ({ real: 'A', predicha: 'A' })),
     { real: 'A', predicha: 'B' },
@@ -38,7 +36,6 @@ describe('Métricas de la evaluación formal (RNF11)', () => {
     { real: 'B', predicha: 'A' },
     { real: 'B', predicha: 'A' },
   ]
-  // Otro caso: ambas aciertan 9 de 10
   const buenas = [
     ...Array.from({ length: 9 }, () => ({ real: 'A', predicha: 'A' })),
     { real: 'A', predicha: 'B' },
@@ -80,7 +77,6 @@ describe('Métricas de la evaluación formal (RNF11)', () => {
 })
 
 describe('Sonda aprendida de fotos (RNF11, versión 1.1)', () => {
-  // Fotos de juguete en 3 dimensiones: cada clase apunta a un eje distinto
   const ejemplos = [
     { v: [1, 0.1, 0], clase: 'a' },
     { v: [0.9, 0, 0.1], clase: 'a' },
@@ -99,7 +95,6 @@ describe('Sonda aprendida de fotos (RNF11, versión 1.1)', () => {
   })
 
   it('corrige al texto cuando las fotos muestran otra cosa, sin cambiar el aviso de "otra cosa"', () => {
-    // El texto se inclina levemente por "b", pero las fotos dicen claramente "a"
     const clases = { a: normalizar([0.6, 0.8, 0]), b: normalizar([0.65, 0.75, 0]), ninguno: [0, 0, 1] }
     const foto = normalizar([1, 0.05, 0])
     expect(puntuar(foto, clases, ['a', 'b']).reales[0].categoriaId).toBe('b')
@@ -110,8 +105,43 @@ describe('Sonda aprendida de fotos (RNF11, versión 1.1)', () => {
 
   it('CP-RNF11: el modelo publicado incluye lo aprendido para las 6 categorías', () => {
     const sonda = (EMBEDDINGS as { sonda?: { clases: string[]; W: number[][]; fotos: number } }).sonda
-    expect(sonda?.clases).toEqual(['cat-pet', 'cat-papel', 'cat-vidrio', 'cat-lata', 'cat-tetra', 'cat-plastico'])
+    expect(sonda?.clases.slice(0, 6)).toEqual(['cat-pet', 'cat-papel', 'cat-vidrio', 'cat-lata', 'cat-tetra', 'cat-plastico'])
     expect(sonda?.W.every((w) => w.length === 512)).toBe(true)
     expect(sonda?.fotos).toBeGreaterThanOrEqual(30)
+  })
+})
+
+describe('Fotos que no son residuos (RF09, versión 1.2)', () => {
+  const clases = { a: [1, 0, 0], b: [0, 1, 0] }
+  const textos = { frases: { a: [[1, 0, 0]], b: [[0, 1, 0]] }, negativas: [[0, 0, 1], normalizar([0.2, 0, 1])] }
+
+  it('CP-RF09: rechaza la foto cuando se parece más a algo no reciclable (persona, mano, celular…)', () => {
+    const p = puntuar(normalizar([0.2, 0.1, 0.9]), clases, ['a', 'b'], null, textos)
+    expect(p.noReconocido).toBe(true)
+    expect(p.parecido!.noReciclable).toBeGreaterThan(p.parecido!.reciclable)
+  })
+
+  it('CP-RF09: acepta el residuo y elige su material', () => {
+    const p = puntuar(normalizar([0.9, 0.1, 0.2]), clases, ['a', 'b'], null, textos)
+    expect(p.noReconocido).toBe(false)
+    expect(p.reales[0].categoriaId).toBe('a')
+  })
+
+  it('CP-RF09: si la sonda aprendió de fotos "ninguno", también rechaza', () => {
+    const ejemplos = [
+      ...[0, 1, 2].map((i) => ({ v: normalizar([1, 0.1 * i, 0]), clase: 'a' })),
+      ...[0, 1, 2].map((i) => ({ v: normalizar([0, 1, 0.1 * i]), clase: 'b' })),
+      ...[0, 1, 2].map((i) => ({ v: normalizar([0.1 * i, 0.3, 1]), clase: 'ninguno' })),
+    ]
+    const sonda = entrenarSonda(ejemplos, ['a', 'b', 'ninguno'])
+    expect(puntuar(normalizar([0.05, 0.3, 1]), clases, ['a', 'b'], sonda).noReconocido).toBe(true)
+    expect(puntuar(normalizar([1, 0.05, 0]), clases, ['a', 'b'], sonda).noReconocido).toBe(false)
+  })
+
+  it('el modelo publicado describe cada material frase por frase y trae las cosas no reciclables', () => {
+    const datos = EMBEDDINGS as unknown as { frases: Record<string, number[][]>; negativas: number[][] }
+    expect(Object.keys(datos.frases).sort()).toEqual(Object.keys(EMBEDDINGS.clases).sort())
+    expect(datos.negativas.length).toBeGreaterThanOrEqual(50)
+    for (const v of datos.negativas) expect(Math.hypot(...v)).toBeCloseTo(1, 2)
   })
 })

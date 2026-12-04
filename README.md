@@ -43,10 +43,10 @@ npm run dev
 **Modo base de datos** (PostgreSQL):
 
 ```bash
-powershell -ExecutionPolicy Bypass -File db\instalar.ps1      # crea la base "ecosmart"
-powershell -ExecutionPolicy Bypass -File server\configurar.ps1 # guarda la clave en server/.env
-npm run servidor:dev                                           # API en http://localhost:3001/api
-npm run dev:bd                                                 # página en http://localhost:5173
+powershell -ExecutionPolicy Bypass -File db\instalar.ps1      
+powershell -ExecutionPolicy Bypass -File server\configurar.ps1 
+npm run servidor:dev                                           
+npm run dev:bd                                                 
 ```
 
 En Windows, si PowerShell bloquea `npm`, usa `npm.cmd`. También puedes dar doble clic a **`Iniciar EcoSmart.cmd`**: prende el servidor y la página y abre el navegador.
@@ -75,8 +75,8 @@ Cuentas de demostración (contraseña `EcoSmart2026`; en la pantalla de ingreso 
 ## Pruebas
 
 ```bash
-npm test            # 56 pruebas: reglas de negocio, base de datos y API
-npm run verificar   # lint + tipos + pruebas + construcción
+npm test            
+npm run verificar   
 ```
 
 Las pruebas de integración usan PostgreSQL en memoria (PGlite) y no tocan la base real. GitHub Actions ejecuta la verificación completa en cada cambio.
@@ -97,9 +97,9 @@ docs/           Accesibilidad, continuidad y capacidad, y evidencias
 ### IA (RNF11)
 
 ```bash
-npm run ia:entrenar     # aprende de las fotos de práctica (ia/entrenamiento/) y estima la calidad
-npm run ia:evaluar      # examen: F1 macro, recall por categoría y matriz de confusión sobre ia/evaluacion/
-npm run ia:embeddings   # regenera las descripciones de cada categoría (al cambiar de versión)
+npm run ia:entrenar    
+npm run ia:evaluar      
+npm run ia:embeddings   
 ```
 
 Más detalles de la base de datos en [db/README.md](db/README.md).
@@ -109,7 +109,5 @@ Verificación de accesibilidad WCAG 2.2 AA y responsive: [docs/accesibilidad-y-r
 **Compartir la página completa desde tu laptop** (con tu base de datos real): doble clic en **`Compartir EcoSmart.cmd`** y, en VS Code, pestaña **Puertos** → *Reenviar un puerto* → `3001` → clic derecho → *Visibilidad del puerto* → **Pública**. Copia la dirección `https://…devtunnels.ms` y compártela. Funciona mientras la laptop y VS Code estén abiertos.
 
 **Demostración en internet:** <https://mellrenteria6-svg.github.io/ecosmart-ai/> — versión sin servidor (los datos quedan en el navegador de cada persona, con las cuentas de demostración). Se publica sola en GitHub Pages con cada cambio.
-
-**Publicar la versión completa** (Render + Neon, gratis): guía paso a paso en [docs/publicar.md](docs/publicar.md).
 
 Respaldos, recuperación, disponibilidad, prueba de carga y seguridad (RNF02, RNF04, RNF06, RNF09, RNF11, RNF12): [docs/continuidad-y-capacidad.md](docs/continuidad-y-capacidad.md).

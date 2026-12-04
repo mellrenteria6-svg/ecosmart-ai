@@ -1,16 +1,14 @@
-// Métricas de clasificación para la evaluación formal del modelo (RNF11):
-// matriz de confusión, precisión, recall y F1 por categoría, F1 macro y exactitud.
+
 
 export interface MetricasClase {
   precision: number
   recall: number
   f1: number
-  soporte: number // fotos reales de la categoría
+  soporte: number 
 }
 
 export interface ResultadoMetricas {
   clases: string[]
-  /** matriz[real][predicha] = cantidad de fotos */
   matriz: Record<string, Record<string, number>>
   porClase: Record<string, MetricasClase>
   f1Macro: number
@@ -24,7 +22,6 @@ export function calcularMetricas(pares: { real: string; predicha: string }[], cl
   const matriz: ResultadoMetricas['matriz'] = Object.fromEntries(clases.map((r) => [r, Object.fromEntries(clases.map((p) => [p, 0]))]))
   for (const { real, predicha } of pares) {
     if (!matriz[real]) throw new Error(`Categoría real desconocida: ${real}`)
-    // Una predicción fuera de la lista (no debería ocurrir) cuenta como error en su propia columna
     matriz[real][predicha] = (matriz[real][predicha] ?? 0) + 1
   }
   const div = (a: number, b: number) => (b === 0 ? 0 : a / b)
@@ -52,7 +49,6 @@ export function calcularMetricas(pares: { real: string; predicha: string }[], cl
   }
 }
 
-/** Qué criterios del RNF11 no se cumplen (lista vacía = aprobado). */
 export function incumplimientosRnf11(r: ResultadoMetricas, umbrales = UMBRALES_RNF11): string[] {
   const fallas: string[] = []
   const pct = (x: number) => `${(x * 100).toFixed(2)} %`

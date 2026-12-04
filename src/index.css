@@ -1,14 +1,13 @@
-/* Sistema visual de EcoSmart AI: papel cálido, verde bosque, terracota y lima. */
 :root {
   --paper: #f3ede2;
   --paper-2: #ebe3d4;
   --card: #fbf8f2;
   --ink: #1c2a22;
   --ink-2: #2d3f34;
-  --muted: #626155; /* 4.9:1 o más sobre los fondos claros */
+  --muted: #626155; 
   --line: #d9cfbd;
   --line-2: #c7baa3;
-  --accent: #b04a1c; /* terracota AA: 5.5:1 con texto blanco */
+  --accent: #b04a1c; 
   --accent-dark: #8f3a14;
   --accent-soft: #f6dcc9;
   --moss: #2f5d46;
@@ -59,7 +58,6 @@ body {
   overflow-x: hidden;
 }
 
-/* Grano de papel sobre toda la interfaz */
 body::before {
   content: '';
   position: fixed;

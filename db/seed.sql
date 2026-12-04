@@ -1,9 +1,4 @@
--- =============================================================================
--- EcoSmart AI — Datos iniciales de demostración
--- Contraseña de todas las cuentas: EcoSmart2026 (guardada con bcrypt)
--- =============================================================================
 
--- Los archivos están en UTF-8 (tildes y ñ); evita errores con la consola de Windows
 SET client_encoding = 'UTF8';
 
 BEGIN;
@@ -53,7 +48,6 @@ INSERT INTO recompensa (id, nombre, descripcion, costo, stock, vigencia_desde, v
   ('rw-sorteo',    'Sorteo: bicicleta urbana',  'Cada boleto es una participación.',                     40, 200, CURRENT_DATE - 10, CURRENT_DATE + 20,  'Administración',     'Campaña interna de reciclaje',            'sorteo',    '🚲'),
   ('rw-arbol',     'Donar: siembra de un árbol','Tus EcoPoints financian la siembra de un árbol nativo.', 50, 500, CURRENT_DATE - 30, CURRENT_DATE + 180, 'Club de Ecología',   'Proyecto ambiental del Club de Ecología', 'donacion',  '🌳');
 
--- Bono de bienvenida: ejemplo de movimiento de tipo ajuste
 INSERT INTO movimiento_puntos (usuario_id, tipo, puntos, referencia_id, descripcion) VALUES
   ('00000000-0000-0000-0000-000000000001', 'ajuste', 50, 'bono-bienvenida', 'Ajuste: bono de bienvenida del piloto'),
   ('00000000-0000-0000-0000-000000000002', 'ajuste', 50, 'bono-bienvenida', 'Ajuste: bono de bienvenida del piloto');

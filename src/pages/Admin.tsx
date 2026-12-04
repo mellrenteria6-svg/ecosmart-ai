@@ -1,4 +1,3 @@
-// D01–D06 y entrega de canjes (Fase 1: el administrador entrega los premios).
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import {
@@ -37,7 +36,6 @@ import { ETIQUETA_CANJE, ETIQUETA_PUNTO, ETIQUETA_RECICLAJE, ETIQUETA_ROL, fmtFe
 
 const DIA = 86_400_000
 
-// D01 – Dashboard
 export function Dashboard() {
   const { db } = useStore()
   const [dias, setDias] = useState(30)
@@ -54,7 +52,6 @@ export function Dashboard() {
     const aciertos = decididos.filter((r) => r.categoriaIa === r.categoriaId && r.estado === 'validado').length
     const porCat = db.categorias.map((c) => ({ c, n: rs.filter((r) => r.categoriaId === c.id).length, cant: validados.filter((r) => r.categoriaId === c.id).reduce((t, r) => t + (r.cantidadFinal ?? 0), 0) }))
     const canjes = db.canjes.filter((c) => c.creadoEn >= desde)
-    // serie diaria de los últimos 14 días
     const serie = Array.from({ length: 14 }, (_, i) => {
       const inicio = new Date(Date.now() - (13 - i) * DIA).setHours(0, 0, 0, 0)
       return { dia: inicio, n: rs.filter((r) => r.creadoEn >= inicio && r.creadoEn < inicio + DIA).length }
@@ -202,7 +199,6 @@ export function Dashboard() {
   )
 }
 
-// D02 – Puntos, QR y asignaciones
 const PUNTO_VACIO: Omit<PuntoReciclaje, 'id' | 'codigoQr'> = { nombre: '', ubicacion: '', categorias: [], estado: 'activo', visible: true, mapa: { x: 50, y: 50 } }
 
 export function AdminPuntos({ usuario }: { usuario: Usuario }) {
@@ -371,7 +367,6 @@ export function AdminPuntos({ usuario }: { usuario: Usuario }) {
   )
 }
 
-// D03 – Categorías y configuración
 export function AdminCategorias({ usuario }: { usuario: Usuario }) {
   const { db } = useStore()
   const [sel, setSel] = useState<CategoriaResiduo | null>(null)
@@ -566,7 +561,6 @@ export function AdminCategorias({ usuario }: { usuario: Usuario }) {
   )
 }
 
-// D04 / D05 – Recompensas
 export function AdminRecompensas({ usuario }: { usuario: Usuario }) {
   const { db } = useStore()
   const [ed, setEd] = useState<(Omit<Recompensa, 'id'> & { id?: string }) | null>(null)
@@ -705,7 +699,6 @@ export function AdminRecompensas({ usuario }: { usuario: Usuario }) {
   )
 }
 
-// A01 / A02 – Validar código y entregar (administrador; aliado en Fase 2, solo sus recompensas)
 export function Entregas({ usuario }: { usuario: Usuario }) {
   const { db } = useStore()
   const esAliado = usuario.rol === 'aliado'
@@ -792,7 +785,6 @@ export function Entregas({ usuario }: { usuario: Usuario }) {
   )
 }
 
-// D06 – Usuarios, roles y bloqueo
 export function AdminUsuarios({ usuario }: { usuario: Usuario }) {
   const { db } = useStore()
   const [busqueda, setBusqueda] = useState('')
@@ -906,7 +898,6 @@ export function AdminUsuarios({ usuario }: { usuario: Usuario }) {
   )
 }
 
-// Auditoría – solo lectura
 export function Auditoria() {
   const { db } = useStore()
   const [entidad, setEntidad] = useState('todas')
@@ -941,7 +932,6 @@ export function Auditoria() {
   )
 }
 
-// Universidades participantes y sus dominios de correo (RN01 ajustada)
 export function AdminInstituciones({ usuario }: { usuario: Usuario }) {
   const { db } = useStore()
   const [ed, setEd] = useState<(Omit<Institucion, 'id' | 'dominios'> & { id?: string; dominiosTexto: string }) | null>(null)
@@ -1024,7 +1014,6 @@ export function AdminInstituciones({ usuario }: { usuario: Usuario }) {
   )
 }
 
-// RF26 – Alertas antifraude: informan, no sancionan automáticamente
 const ETIQUETA_ALERTA: Record<AlertaFraude['estado'], string> = { abierta: 'Abierta', resuelta: 'Resuelta', descartada: 'Descartada' }
 
 export function AdminAlertas({ usuario }: { usuario: Usuario }) {
@@ -1123,7 +1112,6 @@ export function AdminAlertas({ usuario }: { usuario: Usuario }) {
   )
 }
 
-// A04 – Resumen del aliado: cómo van sus recompensas y entregas
 export function ResumenAliado({ usuario }: { usuario: Usuario }) {
   const { db } = useStore()
   const mias = db.recompensas.filter((r) => r.aliadoId === usuario.id)
@@ -1206,7 +1194,6 @@ export function ResumenAliado({ usuario }: { usuario: Usuario }) {
   )
 }
 
-// Cuentas internas: la administración crea la cuenta con el dominio de su rol (RF25)
 const ROLES_INTERNOS: { rol: Rol; texto: string }[] = [
   { rol: 'usuario', texto: 'Estudiante' },
   { rol: 'recolector', texto: 'Recolector' },
@@ -1300,7 +1287,6 @@ function CrearCuentaInterna({ onCerrar }: { onCerrar: () => void }) {
   )
 }
 
-// Dominios internos por rol: no se muestran en el registro ni en el inicio
 export function AdminDominios() {
   const { dominios, setDominios, errorCarga } = useDominiosInternos()
   const [ed, setEd] = useState<DominiosInternos | null>(null)

@@ -16,6 +16,7 @@ env.cacheDir = process.env.IA_CACHE ?? path.join(os.homedir(), '.cache', 'ecosma
 
 const CLASES = EMBEDDINGS.clases as Record<string, number[]>
 const SONDA = ((EMBEDDINGS as { sonda?: Sonda }).sonda ?? null) as Sonda | null
+const TEXTOS = (EMBEDDINGS as { negativas?: number[][] }).negativas ? { frases: (EMBEDDINGS as unknown as { frases: Record<string, number[][]> }).frases, negativas: (EMBEDDINGS as unknown as { negativas: number[][] }).negativas } : null
 const CATEGORIAS = Object.keys(CLASES).filter((c) => c !== CLASE_NINGUNO)
 const EXTENSIONES = /\.(jpe?g|png|webp)$/i
 const MINIMO_POR_CATEGORIA = 30
@@ -41,7 +42,7 @@ for (const [i, f] of fotos.entries()) {
   const t0 = performance.now()
   const imagen = await RawImage.read(f.archivo)
   const { image_embeds } = await vision(await procesador(imagen))
-  const { reales, noReconocido } = puntuar(normalizar(image_embeds.data as Float32Array), CLASES, CATEGORIAS, SONDA)
+  const { reales, noReconocido } = puntuar(normalizar(image_embeds.data as Float32Array), CLASES, CATEGORIAS, SONDA, TEXTOS)
   resultados.push({ archivo: path.relative(carpeta, f.archivo).replace(/\\/g, '/'), real: f.real, predicha: reales[0].categoriaId, confianza: +reales[0].confianza.toFixed(3), noReconocido, ms: Math.round(performance.now() - t0) })
   if ((i + 1) % 25 === 0) console.log(`  ${i + 1}/${fotos.length}`)
 }

@@ -1,20 +1,6 @@
-// Monitoreo de disponibilidad (RNF06: "al menos 99 % durante el horario académico";
-// "el monitoreo calcula disponibilidad").
-//
-// Modo verificación (lo corre el Programador de tareas cada 5 minutos):
-//   node scripts/monitor-disponibilidad.mjs --url=http://localhost:3001/api/salud
-//   → consulta /api/salud (que también prueba PostgreSQL) y agrega una línea a monitoreo/disponibilidad.csv
-//
-// Modo informe:
-//   node scripts/monitor-disponibilidad.mjs --informe [--desde=2026-11-01] [--hasta=2026-11-30]
-//   → disponibilidad dentro del horario académico y cobertura del propio monitoreo
-//
-// Horario académico por defecto: lunes a viernes de 07:00 a 21:00 y sábado de 07:00 a 13:00
-// (cambiar con --horario="1-5@07:00-21:00;6@07:00-13:00"; 0 = domingo).
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
-// "--clave=valor" o "--bandera" (sin valor = 'si')
 const args = Object.fromEntries(
   process.argv.slice(2).map((a) => {
     const [clave, ...valor] = a.replace(/^--/, '').split('=')
@@ -44,7 +30,6 @@ const enHorario = (fecha) => {
 }
 
 if (args.informe === undefined) {
-  // --- Verificación ---
   const url = args.url ?? 'http://localhost:3001/api/salud'
   const inicio = performance.now()
   let ok = false
@@ -52,7 +37,7 @@ if (args.informe === undefined) {
   try {
     const r = await fetch(url, { signal: AbortSignal.timeout(10_000) })
     const cuerpo = await r.json().catch(() => ({}))
-    ok = r.ok && cuerpo.ok === true // la API responde y PostgreSQL contesta
+    ok = r.ok && cuerpo.ok === true 
     detalle = ok ? 'ok' : `HTTP ${r.status}`
   } catch (e) {
     detalle = e instanceof Error ? e.message : String(e)
@@ -65,7 +50,6 @@ if (args.informe === undefined) {
   process.exit(ok ? 0 : 1)
 }
 
-// --- Informe ---
 if (!existsSync(archivo)) {
   console.error(`No existe ${archivo}: aún no hay verificaciones registradas.`)
   process.exit(2)
@@ -86,7 +70,6 @@ if (!filas.length) {
   process.exit(2)
 }
 
-// Verificaciones esperadas: minutos de horario académico en el periodo / intervalo
 const primera = new Date(Math.max(desde.getTime(), filas[0].fecha.getTime()))
 let minutos = 0
 for (let t = new Date(primera); t <= hasta; t = new Date(t.getTime() + 60_000)) if (enHorario(t)) minutos += 1
@@ -94,7 +77,6 @@ const esperadas = Math.max(filas.length, Math.floor(minutos / intervaloMin))
 const exitosas = filas.filter((f) => f.ok).length
 const disponibilidad = exitosas / filas.length
 const cobertura = filas.length / esperadas
-// Caídas: tramos seguidos de verificaciones fallidas
 const caidas = []
 for (const f of filas) {
   const ultima = caidas.at(-1)

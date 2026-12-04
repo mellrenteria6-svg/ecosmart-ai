@@ -14,6 +14,7 @@ import {
   eliminarCuentaLocal,
   entregarCanje,
   guardarInstitucion,
+  guardarPunto,
   guardarRecompensa,
   institucionPorCorreo,
   institucionParaRegistro,
@@ -95,8 +96,11 @@ describe('Registro de reciclaje (RF07–RF11)', () => {
     await expect(registrarReciclaje(datos())).rejects.toThrow(/tope diario/)
   })
 
-  it('CP-RF07: rechaza códigos inexistentes y puntos en mantenimiento', () => {
+  it('CP-RF07: rechaza códigos inexistentes y puntos en mantenimiento', async () => {
     expect(() => puntoPorCodigo('ECO-XXX-99')).toThrow(/no corresponde/)
+    const deportes = db().puntos.find((p) => p.id === 'p-deportes')!
+    expect(puntoPorCodigo('ECO-DEP-04').id).toBe('p-deportes')
+    await guardarPunto(ADMIN, { ...deportes, estado: 'mantenimiento' })
     expect(() => puntoPorCodigo('ECO-DEP-04')).toThrow(/mantenimiento/)
     expect(puntoPorCodigo('eco-bib-01').id).toBe('p-biblioteca')
   })

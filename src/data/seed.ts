@@ -28,6 +28,7 @@ export const CATEGORIAS_SEMILLA: CategoriaResiduo[] = [
   { id: 'cat-lata', nombre: 'Latas de aluminio', descripcion: 'Latas de bebidas de aluminio', unidad: 'lata', puntosPorUnidad: 12, minimo: 1, maximo: 20, version: 1, color: '#7b7f8c', activa: true, impacto: { co2Kg: 0.15, aguaL: 0.9, energiaKwh: 0.42 } },
   { id: 'cat-tetra', nombre: 'Tetra Pak', descripcion: 'Cartones de leche y jugo', unidad: 'envase', puntosPorUnidad: 6, minimo: 1, maximo: 15, version: 1, color: '#c9862e', activa: true, impacto: { co2Kg: 0.05, aguaL: 1.6, energiaKwh: 0.09 } },
   { id: 'cat-plastico', nombre: 'Otros plásticos', descripcion: 'Tarrinas, vasos, envases de comida, tapas y frascos de limpieza (no bolsas)', unidad: 'envase', puntosPorUnidad: 5, minimo: 1, maximo: 15, version: 1, color: '#8e5bb5', activa: true, impacto: { co2Kg: 0.06, aguaL: 2.1, energiaKwh: 0.16 } },
+  { id: 'cat-pilas', nombre: 'Pilas y baterías', descripcion: 'Pilas AA, AAA y baterías de celular', unidad: 'pila', puntosPorUnidad: 15, minimo: 1, maximo: 10, version: 1, color: '#3d7a5c', activa: true, impacto: { co2Kg: 0, aguaL: 0, energiaKwh: 0 } },
 ]
 
 // Dominios de ejemplo: confirmar con cada universidad antes del piloto.
@@ -129,10 +130,10 @@ export function crearDbSemilla(): Db {
       { id: 'u-admin', nombre: 'Laura Ríos', correo: 'admin@universidad.edu.ec', institucionId: 'inst-demo', facultad: 'Gestión Ambiental', rol: 'admin', passwordHash: '8a4de7fba71259029a7a945c829e795b3ab6c64f7da2dcbb466e3e4a6a494363', verificado: true, bloqueado: false, intentosFallidos: 0, sesionVersion: 1, creadoEn: ahora - 90 * DIA, consentimientoPrivacidad: true },
     ],
     puntos: [
-      { id: 'p-biblioteca', nombre: 'Biblioteca central', ubicacion: 'Planta baja, junto al ingreso principal', codigoQr: 'ECO-BIB-01', categorias: ['cat-pet', 'cat-plastico', 'cat-papel', 'cat-vidrio', 'cat-tetra'], estado: 'activo', visible: true, mapa: { x: 28, y: 34 } },
+      { id: 'p-biblioteca', nombre: 'Biblioteca central', ubicacion: 'Planta baja, junto al ingreso principal', codigoQr: 'ECO-BIB-01', categorias: ['cat-pet', 'cat-plastico', 'cat-papel', 'cat-vidrio', 'cat-tetra', 'cat-pilas'], estado: 'activo', visible: true, mapa: { x: 28, y: 34 } },
       { id: 'p-cafeteria', nombre: 'Cafetería principal', ubicacion: 'Patio de comidas, lado norte', codigoQr: 'ECO-CAF-02', categorias: ['cat-pet', 'cat-plastico', 'cat-lata', 'cat-tetra', 'cat-vidrio'], estado: 'activo', visible: true, mapa: { x: 62, y: 28 } },
-      { id: 'p-ingenieria', nombre: 'Facultad de Ingeniería', ubicacion: 'Bloque B, pasillo de laboratorios', codigoQr: 'ECO-ING-03', categorias: ['cat-pet', 'cat-plastico', 'cat-papel', 'cat-lata'], estado: 'activo', visible: true, mapa: { x: 74, y: 66 } },
-      { id: 'p-deportes', nombre: 'Complejo deportivo', ubicacion: 'Entrada del coliseo', codigoQr: 'ECO-DEP-04', categorias: ['cat-pet', 'cat-lata'], estado: 'mantenimiento', visible: true, mapa: { x: 22, y: 74 } },
+      { id: 'p-ingenieria', nombre: 'Facultad de Ingeniería', ubicacion: 'Bloque B, pasillo de laboratorios', codigoQr: 'ECO-ING-03', categorias: ['cat-pet', 'cat-plastico', 'cat-papel', 'cat-lata', 'cat-pilas'], estado: 'activo', visible: true, mapa: { x: 74, y: 66 } },
+      { id: 'p-deportes', nombre: 'Complejo deportivo', ubicacion: 'Entrada del coliseo', codigoQr: 'ECO-DEP-04', categorias: ['cat-pet', 'cat-lata'], estado: 'activo', visible: true, mapa: { x: 22, y: 74 } },
     ],
     categorias: CATEGORIAS_SEMILLA.map((c) => ({ ...c })),
     historialCategorias: CATEGORIAS_SEMILLA.map((c) => ({ ...c })),
@@ -142,6 +143,7 @@ export function crearDbSemilla(): Db {
       { id: 'a-001', recolectorId: 'u-recolector', puntoId: 'p-biblioteca', desde: hoyMas(-30), hasta: hoyMas(60), horario: 'Lun a Vie, 08:00 a 16:00', activa: true },
       { id: 'a-002', recolectorId: 'u-recolector', puntoId: 'p-cafeteria', desde: hoyMas(-30), hasta: hoyMas(60), horario: 'Lun a Vie, 10:00 a 18:00', activa: true },
       { id: 'a-003', recolectorId: 'u-rosa', puntoId: 'p-ingenieria', desde: hoyMas(-10), hasta: hoyMas(80), horario: 'Lun a Sáb, 07:00 a 13:00', activa: true },
+      { id: 'a-004', recolectorId: 'u-recolector', puntoId: 'p-deportes', desde: hoyMas(-5), hasta: hoyMas(85), horario: 'Lun a Vie, 08:00 a 16:00', activa: true },
     ],
     lotes: [],
     recompensas: [

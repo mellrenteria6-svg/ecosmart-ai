@@ -1,9 +1,3 @@
--- =============================================================================
--- Migración 010 — Registro con cualquier correo (grupo "Invitados")
--- Un correo que no pertenece a una universidad participante ya no se rechaza: la cuenta
--- queda en "Invitados" y, como todas, debe verificar su correo antes de entrar (RF01).
--- Si la administración desactiva "Invitados", vuelve a aceptarse solo correo universitario.
--- =============================================================================
 SET client_encoding = 'UTF8';
 
 BEGIN;
@@ -11,7 +5,6 @@ BEGIN;
 INSERT INTO institucion (id, nombre, siglas, activa) VALUES ('inst-invitados', 'Invitados', 'INVITADOS', true)
 ON CONFLICT (id) DO NOTHING;
 
--- Universidad para un registro nuevo: la del dominio o, si no hay, "Invitados" (si está activa)
 CREATE FUNCTION institucion_para_registro(p_correo CITEXT) RETURNS TEXT
 LANGUAGE sql STABLE AS $$
   SELECT COALESCE(institucion_por_correo(p_correo), (SELECT id FROM institucion WHERE id = 'inst-invitados' AND activa))

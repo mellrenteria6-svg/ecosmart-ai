@@ -1,8 +1,4 @@
--- =============================================================================
--- Migración 003 — Soporte para el servidor de la aplicación
---   * Sesiones con token (se guarda solo su hash SHA-256)
---   * Bandeja de correo simulada para la demostración (verificación, 2FA)
--- =============================================================================
+
 SET client_encoding = 'UTF8';
 
 BEGIN;

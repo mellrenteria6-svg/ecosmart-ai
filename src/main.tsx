@@ -10,5 +10,4 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 )
 
-// Service worker: PWA instalable con caché sin conexión (producción) y avisos push (siempre)
 window.addEventListener('load', () => void registrarServiceWorker())

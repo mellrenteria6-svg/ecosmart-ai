@@ -1,4 +1,3 @@
-// RF07 EcoRanking, RF22 impacto ambiental e insignias.
 import { useState } from 'react'
 import { cambiarAnonimatoRanking, useStore } from '../data/store'
 import { ETIQUETA_PERIODO, impactoUsuario, insigniasUsuario, rankingFacultades, rankingUniversidades, rankingUsuarios } from '../data/analitica'

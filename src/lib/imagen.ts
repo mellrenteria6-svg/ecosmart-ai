@@ -9,11 +9,8 @@ export interface FotoProcesada {
   ancho: number
   alto: number
   promedio: { r: number; g: number; b: number }
-  nitidez: number // varianza del laplaciano: valores bajos = foto borrosa
+  nitidez: number 
 }
-
-// Resolución con la que se guarda la foto (suficiente para que el recolector la revise
-// y para la IA, que trabaja a 224 px).
 const LADO_MAXIMO = 960
 export const UMBRAL_NITIDEZ = 60
 
@@ -27,8 +24,6 @@ export function canvasDesdeFuente(fuente: CanvasImageSource, ancho: number, alto
   ctx.drawImage(fuente, 0, 0, canvas.width, canvas.height)
   return canvas
 }
-
-/** Nitidez: varianza del laplaciano sobre una copia en grises de 320 px. */
 function medirNitidez(canvas: HTMLCanvasElement) {
   const w = 320
   const h = Math.max(1, Math.round((w * canvas.height) / canvas.width))
@@ -56,7 +51,6 @@ function medirNitidez(canvas: HTMLCanvasElement) {
   return Math.round(suma2 / n - media * media)
 }
 
-/** Huella dHash de 64 bits en hexadecimal. */
 function dHash(canvas: HTMLCanvasElement) {
   const c = document.createElement('canvas')
   c.width = 9
@@ -118,72 +112,6 @@ export function procesarCanvas(canvas: HTMLCanvasElement): FotoProcesada {
   }
 }
 
-interface ResultadoColor {
-  categoriaId: string
-  confianza: number
-  version: string
-  alternativas: { categoriaId: string; confianza: number }[]
-}
-
-function aHsl(r: number, g: number, b: number) {
-  const rn = r / 255
-  const gn = g / 255
-  const bn = b / 255
-  const max = Math.max(rn, gn, bn)
-  const min = Math.min(rn, gn, bn)
-  const l = (max + min) / 2
-  const d = max - min
-  let h = 0
-  const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1))
-  if (d !== 0) {
-    if (max === rn) h = 60 * (((gn - bn) / d) % 6)
-    else if (max === gn) h = 60 * ((bn - rn) / d + 2)
-    else h = 60 * ((rn - gn) / d + 4)
-  }
-  return { h: (h + 360) % 360, s, l }
-}
-
-/**
- * Respaldo sin conexión: si el modelo de IA no puede cargarse, estima la categoría
- * por el color dominante. Es poco preciso, por eso su confianza queda acotada y el
- * registro suele pasar a revisión del recolector.
- */
-export async function clasificarPorColor(foto: FotoProcesada, categorias: CategoriaResiduo[], version: string): Promise<ResultadoColor> {
-  const { h, s, l } = aHsl(foto.promedio.r, foto.promedio.g, foto.promedio.b)
-  const objetivo: Record<string, { h: number; s: number }> = {
-    'cat-pet': { h: 205, s: 0.35 },
-    'cat-papel': { h: 32, s: 0.25 },
-    'cat-vidrio': { h: 140, s: 0.3 },
-    'cat-lata': { h: 220, s: 0.05 },
-    'cat-tetra': { h: 45, s: 0.5 },
-  }
-  const puntajes = categorias.map((c) => {
-    const o = objetivo[c.id] ?? { h: (parseInt(c.id.replace(/\D/g, '') || '0', 10) * 47) % 360, s: 0.3 }
-    const dh = Math.min(Math.abs(h - o.h), 360 - Math.abs(h - o.h)) / 180
-    const ds = Math.abs(s - o.s)
-    const penalLuz = l < 0.15 || l > 0.9 ? 0.4 : 0
-    return { categoriaId: c.id, puntaje: Math.max(0.01, 1 - dh * (s < 0.12 ? 0.3 : 1.2) - ds * 1.1 - penalLuz) }
-  })
-  // Pequeña variación determinista según la huella de la foto
-  const semilla = parseInt(foto.hash.slice(0, 4), 16) / 0xffff
-  puntajes.forEach((p, i) => (p.puntaje *= 0.9 + 0.2 * ((semilla * (i + 3)) % 1)))
-  const total = puntajes.reduce((t, p) => t + Math.exp(p.puntaje * 4), 0)
-  const ordenadas = puntajes
-    .map((p) => ({ categoriaId: p.categoriaId, confianza: Math.exp(p.puntaje * 4) / total }))
-    .sort((a, b) => b.confianza - a.confianza)
-  // Escala la confianza a un rango realista (45 % – 97 %)
-  const mejor = ordenadas[0]
-  const margen = mejor.confianza - (ordenadas[1]?.confianza ?? 0)
-  const confianza = Math.min(0.65, Math.max(0.35, 0.4 + margen * 1.6))
-  return {
-    categoriaId: mejor.categoriaId,
-    confianza: Math.round(confianza * 100) / 100,
-    version,
-    alternativas: ordenadas.slice(1, 3),
-  }
-}
-
-/** Genera una foto de demostración para equipos sin cámara. */
 export function fotoDemostracion(categoria: CategoriaResiduo, variante: number) {
   const canvas = document.createElement('canvas')
   canvas.width = 480
@@ -194,7 +122,6 @@ export function fotoDemostracion(categoria: CategoriaResiduo, variante: number) 
   grad.addColorStop(1, '#c9c1b4')
   ctx.fillStyle = grad
   ctx.fillRect(0, 0, 480, 360)
-  // ruido para que cada foto sea distinta
   for (let i = 0; i < 260; i += 1) {
     ctx.fillStyle = `rgba(0,0,0,${Math.random() * 0.08})`
     ctx.fillRect(Math.random() * 480, Math.random() * 360, 3 + Math.random() * 20, 3 + Math.random() * 20)

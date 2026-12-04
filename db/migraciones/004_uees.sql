@@ -1,7 +1,4 @@
--- =============================================================================
--- Migración 004 — Universidad Espíritu Santo (UEES)
--- Dominio de ejemplo: confirmar con la universidad antes del piloto.
--- =============================================================================
+
 SET client_encoding = 'UTF8';
 
 BEGIN;

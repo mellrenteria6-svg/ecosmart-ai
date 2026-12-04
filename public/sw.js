@@ -1,10 +1,5 @@
-// Service worker de EcoSmart AI
-//  - Producción: guarda la app en caché para abrirla sin conexión (RNF01, RNF03)
-//  - Siempre: recibe las notificaciones push y abre la app al tocarlas (RF23)
 const CACHE = 'ecosmart-v3'
-// En desarrollo (sw.js?modo=dev) no se usa caché para no interferir con la recarga en caliente
 const DESARROLLO = new URL(self.location.href).searchParams.get('modo') === 'dev'
-// Carpeta donde vive la página: "/" en la PC, "/ecosmart-ai/" en GitHub Pages
 const BASE = new URL('./', self.location.href).pathname
 
 self.addEventListener('install', (e) => {
@@ -21,7 +16,6 @@ self.addEventListener('fetch', (e) => {
   if (DESARROLLO) return
   const req = e.request
   const url = new URL(req.url)
-  // La API nunca se guarda en caché: los datos deben venir siempre del servidor
   if (req.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith(BASE + 'api/')) return
   e.respondWith(
     fetch(req)
@@ -34,7 +28,6 @@ self.addEventListener('fetch', (e) => {
   )
 })
 
-// RF23 — Aviso push enviado por el servidor
 self.addEventListener('push', (e) => {
   let aviso = { titulo: 'EcoSmart AI', mensaje: 'Tienes un aviso nuevo.', url: '#/' }
   try {
@@ -53,7 +46,6 @@ self.addEventListener('push', (e) => {
   )
 })
 
-// Al tocar el aviso: enfoca la app si ya está abierta o la abre en la sección indicada
 self.addEventListener('notificationclick', (e) => {
   e.notification.close()
   const destino = new URL(BASE + (e.notification.data?.url ?? '#/'), self.location.origin).href

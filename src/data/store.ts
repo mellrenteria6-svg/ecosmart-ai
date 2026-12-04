@@ -133,11 +133,23 @@ function cargarDb(): Db {
       if (!existente) {
         db.categorias.push({ ...c })
         db.historialCategorias.push({ ...c })
+        const puntos = c.id === 'cat-pilas' ? ['p-biblioteca', 'p-ingenieria'] : ['p-biblioteca', 'p-cafeteria', 'p-ingenieria']
         db.puntos.forEach((p) => {
-          if (['p-biblioteca', 'p-cafeteria', 'p-ingenieria'].includes(p.id) && !p.categorias.includes(c.id)) p.categorias.splice(1, 0, c.id)
+          if (puntos.includes(p.id) && !p.categorias.includes(c.id)) p.categorias.splice(1, 0, c.id)
         })
       } else if (!existente.descripcion) existente.descripcion = c.descripcion
     })
+    // Migración 012: el complejo deportivo vuelve a estar activo (una sola vez)
+    const MIGRACION_012 = `${CLAVE_DB}.m012`
+    if (!leer(MIGRACION_012, false)) {
+      const deportes = db.puntos.find((p) => p.id === 'p-deportes')
+      if (deportes?.estado === 'mantenimiento') deportes.estado = 'activo'
+      if (deportes && !db.asignaciones.some((a) => a.puntoId === 'p-deportes' && a.activa)) {
+        const semilla = crearDbSemilla().asignaciones.find((a) => a.puntoId === 'p-deportes')
+        if (semilla) db.asignaciones.push({ ...semilla })
+      }
+      escribir(MIGRACION_012, true)
+    }
     // Migración: varias universidades con sus dominios de correo
     if (!db.instituciones) db.instituciones = []
     INSTITUCIONES_SEMILLA.forEach((i) => {

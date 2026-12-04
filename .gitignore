@@ -1,4 +1,3 @@
-# Logs
 logs
 *.log
 npm-debug.log*
@@ -12,10 +11,8 @@ dist
 dist-ssr
 *.local
 
-# Credenciales de PostgreSQL del servidor
 server/.env
 
-# Editor directories and files
 .vscode/*
 !.vscode/extensions.json
 .idea
@@ -26,20 +23,16 @@ server/.env
 *.sln
 *.sw?
 
-# Claves de las notificaciones push (se generan solas)
 server/.vapid.json
 
-# Respaldos locales de PostgreSQL (pueden contener datos privados)
 db/respaldos/
 
-# Sesiones de la prueba de carga (tokens válidos solo en la base de prueba)
 scripts/tokens-carga.json
 
-# Fotos del conjunto de prueba de la IA (RNF05: pueden tener datos personales; se guardan aparte)
 ia/evaluacion/*/
 
-# Registro del monitoreo de disponibilidad (RNF06)
 monitoreo/
 
-# Fotos de práctica para entrenar la IA (mismas razones de privacidad)
 ia/entrenamiento/*/
+
+docs/manual-de-usuario.md

@@ -1,5 +1,4 @@
-// Pruebas de integración de la base de datos (RNF07, RNF10): reglas que PostgreSQL
-// hace cumplir por sí mismo, aunque alguien intente saltarse la aplicación.
+
 import type { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { crearBasePrueba } from './base-prueba'
@@ -25,7 +24,7 @@ afterAll(async () => {
 describe('Esquema PostgreSQL', () => {
   it('crea todas las tablas y carga las universidades', async () => {
     const t = await uno<{ n: number }>("SELECT count(*)::int AS n FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'")
-    expect(t.n).toBe(24) // 18 del esquema + institucion, institucion_dominio, correo_simulado, suscripcion_push, equipo_confianza y dominio_interno
+    expect(t.n).toBe(24) 
     const u = await uno<{ s: string }>("SELECT string_agg(siglas, ',' ORDER BY siglas) AS s FROM institucion")
     expect(u.s).toBe('DEMO,ECOTEC,ESPOL,INVITADOS,UCSG,UEES')
   })

@@ -1,17 +1,13 @@
-// Clasificación de residuos con IA (RF09, RNF11).
-// Usa CLIP ViT-B/32 cuantizado en el navegador con clasificación "zero-shot":
-// la foto se compara contra descripciones de cada material calculadas de antemano
-// (ia-embeddings.json). Si el modelo no puede cargarse, se usa la heurística de color.
+
 import { useSyncExternalStore } from 'react'
 import EMBEDDINGS from './ia-embeddings.json'
 import type { CategoriaResiduo } from '../data/types'
-import { clasificarPorColor } from './imagen'
 import { VERSION_MODELO, puntuar } from './ia-puntaje'
+import type { Textos } from './ia-puntaje'
 import type { Sonda } from './ia-sonda'
 import type { FotoProcesada } from './imagen'
 
 export { VERSION_MODELO }
-export const VERSION_RESPALDO = 'color-heuristica-0.1'
 
 export type EstadoIa =
   | { fase: 'inactivo' }
@@ -24,8 +20,12 @@ export interface ResultadoIa {
   confianza: number
   version: string
   alternativas: { categoriaId: string; confianza: number }[]
-  noReconocido: boolean // la foto se parece más a "otra cosa" que a un residuo
-  respaldo: boolean // se usó la heurística de color
+  /** La foto no muestra un objeto reciclable: no se puede registrar. */
+  noReconocido: boolean
+  /** La IA no pudo analizar la foto (no cargó o falló): no se adivina, no se puede registrar. */
+  respaldo: boolean
+  /** Motivo en palabras simples cuando respaldo es true. */
+  error?: string
   ms: number
 }
 
@@ -61,7 +61,6 @@ function obtenerWorker() {
     else if (m.tipo === 'listo') fijar({ fase: 'listo' })
     else if (m.tipo === 'error') {
       fijar({ fase: 'error', mensaje: m.mensaje })
-      // Las clasificaciones en espera pasan a la heurística de respaldo
       pendientes.forEach((p) => p.error(new Error(m.mensaje)))
       pendientes.clear()
     }
@@ -75,30 +74,27 @@ function obtenerWorker() {
   }
   worker.onerror = (e) => {
     fijar({ fase: 'error', mensaje: e.message || 'No se pudo iniciar el motor de la IA en este navegador.' })
-    // El worker quedó inutilizable: se crea uno nuevo al reintentar
     worker?.terminate()
     worker = null
   }
   return worker
 }
 
-/** Vuelve a intentar cargar el modelo (por ejemplo, tras perder la conexión a mitad de la descarga). */
 export function reintentarIa() {
   if (estado.fase === 'cargando') return
   fijar({ fase: 'inactivo' })
   precargarIa()
 }
 
-/** Explicación en palabras simples del error de carga, para mostrarla a la persona. */
 export function explicarErrorIa(mensaje: string) {
   const m = mensaje.toLowerCase()
   if (/fetch|network|load failed|connection|timed? ?out|aborted.*download/.test(m)) return 'No se pudo descargar el modelo (≈ 90 MB). Revisa la conexión a internet y vuelve a intentar.'
   if (/memory|out of memory|oom|allocation|abort\(/.test(m)) return 'El dispositivo no tuvo memoria suficiente para cargar el modelo. Cierra otras pestañas o apps y vuelve a intentar.'
+  if (/tardó/.test(m)) return 'La IA tardó demasiado en analizar la foto. Revisa la conexión y vuelve a intentar.'
   if (/webassembly|wasm/.test(m)) return 'Este navegador no pudo ejecutar el motor de la IA. Prueba con Chrome actualizado.'
   return 'No se pudo cargar el modelo de IA en este dispositivo.'
 }
 
-/** Empieza a descargar el modelo (≈ 90 MB la primera vez; luego queda en caché). */
 export function precargarIa() {
   if (estado.fase === 'listo' || estado.fase === 'cargando') return
   if (typeof Worker === 'undefined') {
@@ -124,8 +120,9 @@ function embeddingDe(imagen: string, limiteMs: number) {
 }
 
 const CLASES = EMBEDDINGS.clases as Record<string, number[]>
-// Lo aprendido de fotos reales (npm run ia:entrenar); sin ella se usa solo la comparación con texto
 const SONDA = ((EMBEDDINGS as { sonda?: Sonda }).sonda ?? null) as Sonda | null
+const DATOS = EMBEDDINGS as unknown as { frases?: Textos['frases']; negativas?: Textos['negativas'] }
+const TEXTOS: Textos | null = DATOS.negativas && DATOS.frases ? { frases: DATOS.frases, negativas: DATOS.negativas } : null
 
 export async function clasificar(foto: FotoProcesada, categorias: CategoriaResiduo[]): Promise<ResultadoIa> {
   const t0 = performance.now()
@@ -133,10 +130,8 @@ export async function clasificar(foto: FotoProcesada, categorias: CategoriaResid
   try {
     if (!conocidas.length) throw new Error('Sin categorías entrenadas')
     precargarIa()
-    // La primera vez incluye la descarga del modelo; después responde en < 1 s
     const e = await embeddingDe(foto.dataUrl, estado.fase === 'listo' ? 15000 : 180000)
-    // Mismo cálculo que mide la evaluación formal (scripts/evaluar-ia.ts)
-    const { reales, noReconocido } = puntuar(e, CLASES, conocidas.map((c) => c.id), SONDA)
+    const { reales, noReconocido } = puntuar(e, CLASES, conocidas.map((c) => c.id), SONDA, TEXTOS)
     const r2 = (n: number) => Math.round(n * 100) / 100
     return {
       categoriaId: reales[0].categoriaId,
@@ -147,8 +142,9 @@ export async function clasificar(foto: FotoProcesada, categorias: CategoriaResid
       respaldo: false,
       ms: Math.round(performance.now() - t0),
     }
-  } catch {
-    const r = await clasificarPorColor(foto, categorias.filter((c) => c.activa), VERSION_RESPALDO)
-    return { ...r, noReconocido: false, respaldo: true, ms: Math.round(performance.now() - t0) }
+  } catch (e) {
+    // Antes se adivinaba por el color y casi todo salía "lata". Ahora, sin IA no hay resultado.
+    const mensaje = e instanceof Error ? e.message : String(e)
+    return { categoriaId: '', confianza: 0, version: VERSION_MODELO, alternativas: [], noReconocido: false, respaldo: true, error: explicarErrorIa(mensaje), ms: Math.round(performance.now() - t0) }
   }
 }

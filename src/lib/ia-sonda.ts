@@ -1,19 +1,15 @@
-// "Sonda lineal" (RNF11): un clasificador pequeño que aprende de fotos reales etiquetadas cómo
-// se ve cada material, encima de los vectores de imagen de CLIP. Se suma a la comparación con
-// las descripciones en texto (zero-shot), que sigue siendo la base.
-// Entrenamiento determinista (empieza en cero, descenso de gradiente con todo el lote), así el
-// mismo conjunto de fotos produce siempre el mismo modelo.
+
 
 export interface Sonda {
   clases: string[]
   escala: number
-  W: number[][] // un vector de pesos por clase (mismo largo que el embedding)
+  W: number[][] 
   b: number[]
 }
 
 export interface OpcionesSonda {
   escala?: number
-  lambda?: number // regularización: evita aprenderse de memoria las pocas fotos
+  lambda?: number 
   pasos?: number
   tasa?: number
 }
@@ -24,12 +20,10 @@ const punto = (a: ArrayLike<number>, b: ArrayLike<number>) => {
   return s
 }
 
-/** Logits de la sonda para un embedding normalizado. */
 export function logitsSonda(sonda: Sonda, v: ArrayLike<number>): number[] {
   return sonda.clases.map((_, k) => sonda.escala * punto(sonda.W[k], v) + sonda.b[k])
 }
 
-/** Regresión logística multiclase con regularización L2. */
 export function entrenarSonda(ejemplos: { v: number[]; clase: string }[], clases: string[], opciones: OpcionesSonda = {}): Sonda {
   const { escala = 30, lambda = 0.01, pasos = 300, tasa = 0.5 } = opciones
   const dim = ejemplos[0]?.v.length ?? 0

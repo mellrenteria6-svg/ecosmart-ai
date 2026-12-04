@@ -1,9 +1,4 @@
-// Prueba de carga de la API (RNF02 y RNF09).
-// Ejemplos:
-//   node scripts/prueba-carga.mjs --ruta=/salud --solicitudes=1000 --concurrencia=100
-//   node scripts/prueba-carga.mjs --ruta=/estado --tokens=scripts/tokens-carga.json --solicitudes=2000 --concurrencia=100
-//   ... --escrituras=10   (el 10 % de las solicitudes registra un reciclaje real; requiere --tokens)
-// Con --tokens, cada solicitud usa la sesión de un usuario distinto (como usuarios reales cargando su página).
+
 import { randomBytes, randomUUID } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { performance } from 'node:perf_hooks'
@@ -23,7 +18,6 @@ const limiteMs = Number(argumentos.limite || 2000)
 const tokens = argumentos.tokens ? JSON.parse(readFileSync(argumentos.tokens, 'utf8')) : []
 const salida = argumentos.salida || ''
 const pctEscrituras = Number(argumentos.escrituras || 0)
-// JPEG mínimo bien formado (el servidor rechaza lo que no lo es, RNF04), de ~4 KB como una foto pequeña
 const fotoPrueba =
   'data:image/jpeg;base64,' +
   Buffer.from([
@@ -41,7 +35,6 @@ if (!Number.isInteger(total) || total < 1 || !Number.isInteger(concurrencia) || 
   throw new Error('solicitudes y concurrencia deben ser enteros positivos')
 }
 
-// La ruta se agrega a la base sin perder "/api" (una ruta que empieza con "/" la reemplazaría)
 const destino = new URL(ruta.replace(/^\/+/, ''), baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`).toString()
 const bytes = []
 const duraciones = []
@@ -55,7 +48,6 @@ async function trabajador() {
     const inicio = performance.now()
     try {
       const escribe = tokens.length > 0 && pctEscrituras > 0 && (indice * 7919) % 100 < pctEscrituras
-      // Cada escritura usa la siguiente cuenta: así no se llega al tope diario de 10 registros (RN05)
       const token = !tokens.length ? null : escribe ? tokens[escriturasHechas++ % tokens.length] : tokens[indice % tokens.length]
       const opciones = {
         headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(escribe ? { 'Content-Type': 'application/json' } : {}) },

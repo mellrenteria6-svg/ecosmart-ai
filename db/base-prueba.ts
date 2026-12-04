@@ -1,5 +1,4 @@
-// PostgreSQL de prueba en memoria (PGlite) con el esquema, los datos y todas las migraciones.
-// Lo usan las pruebas de integración: no toca la base real.
+
 import { PGlite } from '@electric-sql/pglite'
 import { citext } from '@electric-sql/pglite/contrib/citext'
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto'

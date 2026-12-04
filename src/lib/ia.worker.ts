@@ -1,5 +1,3 @@
-// Web Worker de clasificación: ejecuta el modelo de visión CLIP (ONNX cuantizado)
-// fuera del hilo principal para que la interfaz no se congele.
 import { AutoProcessor, CLIPVisionModelWithProjection, RawImage, env } from '@huggingface/transformers'
 import type { PreTrainedModel, Processor } from '@huggingface/transformers'
 

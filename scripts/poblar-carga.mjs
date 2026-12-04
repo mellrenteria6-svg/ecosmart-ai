@@ -1,8 +1,4 @@
-// Llena una base de PRUEBA con datos de un campus grande para medir RNF02 y RNF09.
-// Nunca se ejecuta sobre la base "ecosmart". Deja sesiones listas en scripts/tokens-carga.json.
-//
-// Uso (con la clave de server/.env):
-//   node --env-file=server/.env scripts/poblar-carga.mjs --base=ecosmart_carga --cuentas=5000 --sesiones=100
+
 import { createHash, randomBytes } from 'node:crypto'
 import { writeFileSync } from 'node:fs'
 import pg from 'pg'
@@ -21,11 +17,9 @@ const t0 = Date.now()
 const log = (m) => console.log(`[${((Date.now() - t0) / 1000).toFixed(1)} s] ${m}`)
 
 await c.query('BEGIN')
-// Una sola contraseña cifrada para todas las cuentas de prueba (bcrypt es lento a propósito)
 const { rows: [{ hash }] } = await c.query("SELECT crypt('Carga2026x', gen_salt('bf')) AS hash")
 const { rows: dominios } = await c.query('SELECT dominio::text, institucion_id FROM institucion_dominio ORDER BY dominio')
 
-// 1. Cuentas de usuario repartidas entre las universidades
 await c.query(
   `INSERT INTO usuario (campus_id, nombre, correo, facultad, rol, password_hash, verificado, consentimiento_privacidad, institucion_id, creado_en)
    SELECT 1, 'Estudiante de carga ' || g, 'carga' || g || '@' || d.dominio, (ARRAY['Ingeniería','Ciencias Económicas','Ciencias de la Salud','Arquitectura y Diseño','Educación'])[1 + g % 5],

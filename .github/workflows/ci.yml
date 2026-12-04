@@ -1,6 +1,4 @@
-# Integración continua (RNF10): cada cambio ejecuta lint, revisión de tipos,
-# pruebas unitarias, pruebas de integración con PostgreSQL y construcción.
-# Si algún paso falla, el cambio queda marcado como fallido y no debe integrarse.
+
 name: Verificación
 
 on:

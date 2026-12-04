@@ -359,7 +359,7 @@ function PasoIa({
   punto: PuntoReciclaje
   foto: FotoProcesada
   ia: ResultadoIa | null
-  setIa: (r: ResultadoIa) => void
+  setIa: (r: ResultadoIa | null) => void
   onRetomar: () => void
   onListo: (r: { reciclaje?: Reciclaje; enCola?: boolean }) => void
 }) {
@@ -371,6 +371,7 @@ function PasoIa({
   const { error, cargando, ejecutar } = useAccion()
   const aceptadas = db.categorias.filter((c) => c.activa && punto.categorias.includes(c.id))
 
+  const [intento, setIntento] = useState(0)
   useEffect(() => {
     if (ia) return
     let vivo = true
@@ -383,10 +384,18 @@ function PasoIa({
       vivo = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [foto])
+  }, [foto, intento])
+
+  // La foto no sirve si no es un objeto reciclable o si la IA no pudo analizarla: no se registra
+  const bloqueada = !!ia && (ia.noReconocido || ia.respaldo)
+  function reintentarAnalisis() {
+    reintentarIa()
+    setIa(null)
+    setIntento((n) => n + 1)
+  }
 
   useEffect(() => {
-    if (ia && !categoria) {
+    if (ia && !ia.noReconocido && !ia.respaldo && !categoria) {
       // Si el punto no acepta lo que vio la IA, se preselecciona la mejor opción que sí acepta
       const candidatos = [ia.categoriaId, ...ia.alternativas.map((a) => a.categoriaId)]
       const elegida = candidatos.find((id) => punto.categorias.includes(id)) ?? punto.categorias[0]
@@ -405,7 +414,7 @@ function PasoIa({
   const estimado = cat ? Math.round(cantidad * cat.puntosPorUnidad) : 0
 
   async function enviar() {
-    if (!ia || !cat) return
+    if (!ia || !cat || bloqueada) return
     const datos = {
       idempotencyKey: clave,
       usuarioId: usuario.id,
@@ -442,7 +451,30 @@ function PasoIa({
           <button type="button" className="btn btn-fantasma btn-sm ia-retomar" onClick={onRetomar}>Tomar otra</button>
         </div>
 
-        {ia ? (
+        {ia && ia.respaldo ? (
+          <div className="ia-resultado">
+            <p className="kicker">Resultado de la IA</p>
+            <h2 className="ia-cat">No se pudo analizar la foto</h2>
+            <Alerta tono="error" titulo="La IA no está disponible en este momento">
+              {ia.error} No se puede registrar sin que la IA revise la foto.
+            </Alerta>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
+              <button type="button" className="btn btn-primario" onClick={reintentarAnalisis}>Reintentar análisis</button>
+              <button type="button" className="btn btn-fantasma" onClick={onRetomar}>Tomar otra foto</button>
+            </div>
+          </div>
+        ) : ia && ia.noReconocido ? (
+          <div className="ia-resultado">
+            <p className="kicker">Resultado de la IA</p>
+            <h2 className="ia-cat">Foto incorrecta</h2>
+            <Alerta tono="error" titulo="No es un objeto para reciclar">
+              La foto no muestra un residuo reciclable (botella, lata, vidrio, papel o cartón, Tetra Pak o envase plástico). Toma la foto solo al objeto, de cerca, con buena luz y fondo despejado.
+            </Alerta>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
+              <button type="button" className="btn btn-primario" onClick={onRetomar}>Tomar otra foto</button>
+            </div>
+          </div>
+        ) : ia ? (
           <div className="ia-resultado">
             <p className="kicker">Resultado de la IA</p>
             <h2 className="ia-cat">{db.categorias.find((c) => c.id === ia.categoriaId)?.nombre}</h2>
@@ -456,8 +488,6 @@ function PasoIa({
                 <small className="mono">Modelo {ia.version}</small>
               </div>
             </div>
-            {ia.respaldo && <Alerta tono="warn">No se pudo cargar el modelo de IA (¿sin conexión?). Se usó una estimación por color, poco precisa: el registro irá a revisión.</Alerta>}
-            {ia.noReconocido && <Alerta tono="warn">No parece un residuo reciclable o está muy lejos. Acércate al objeto, con buena luz y fondo despejado.</Alerta>}
             {fueraDelPunto && <Alerta tono="warn">Este punto no recibe {db.categorias.find((c) => c.id === ia.categoriaId)?.nombre}. Llévalo a otro punto o corrige la categoría si la IA se equivocó.</Alerta>}
             {borrosa && <Alerta tono="warn">La foto salió algo borrosa. Si puedes, sostén el dispositivo firme y toma otra.</Alerta>}
             {ia.alternativas.length > 0 && (
@@ -475,7 +505,7 @@ function PasoIa({
         )}
       </div>
 
-      {ia && cat && (
+      {ia && cat && !bloqueada && (
         <div className="bloque form">
           <fieldset className="fieldset">
             <legend>¿Es correcta la categoría?</legend>

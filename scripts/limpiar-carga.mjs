@@ -1,6 +1,3 @@
-// Borra los reciclajes que dejó la prueba de carga (modelo "carga") en la base de prueba, para
-// repetirla sin chocar con el tope diario de 10 registros por cuenta (RN05).
-// Uso: node --env-file=server/.env scripts/limpiar-carga.mjs --base=ecosmart_carga
 import pg from 'pg'
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, '').split('=')))

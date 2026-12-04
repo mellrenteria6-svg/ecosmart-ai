@@ -1,7 +1,3 @@
-// ¿El servidor envía correos reales? (RF01, RF02, RNF13). Si es así, la página deja de mencionar
-// la bandeja simulada: los correos llegan al buzón de cada persona. Las cuentas de demostración
-// (@universidad.edu.ec) no tienen buzón propio: sus correos van al buzón del proyecto si está
-// configurado, y si no, siguen en la bandeja simulada.
 import { useSyncExternalStore } from 'react'
 import { MODO_SERVIDOR } from '../data/store'
 
@@ -32,7 +28,6 @@ export function useCorreoReal() {
   return useSyncExternalStore(suscribir, () => estado.correoReal)
 }
 
-/** Para un correo concreto: ¿su mensaje queda en la bandeja simulada? ¿es una cuenta de demostración? */
 export function useAvisoCorreo(correo: string) {
   const correoReal = useCorreoReal()
   const demoReal = useSyncExternalStore(suscribir, () => estado.demoReal)

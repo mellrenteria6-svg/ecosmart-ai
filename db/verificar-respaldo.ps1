@@ -3,7 +3,6 @@ param(
   [string]$Archivo
 )
 
-# Verifica integridad, suma SHA-256 y contenido lógico sin modificar ninguna base.
 
 $ErrorActionPreference = 'Stop'
 $pgRestore = 'C:\Program Files\PostgreSQL\18\bin\pg_restore.exe'

@@ -1,6 +1,5 @@
 import { defineConfig } from 'vitest/config'
 
-// Pruebas automáticas (RNF10): unitarias en src/data, integración con PostgreSQL en server y db
 export default defineConfig({
   test: {
     environment: 'node',

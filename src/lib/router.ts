@@ -1,5 +1,4 @@
-// Enrutador mínimo basado en el hash de la URL (#/ruta?parametro=valor).
-// Funciona en hosting estático sin configuración del servidor.
+// E
 
 import { useSyncExternalStore } from 'react'
 

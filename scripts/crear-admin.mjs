@@ -1,10 +1,4 @@
-// Crea (o reconfigura) la cuenta de administración principal de EcoSmart AI.
-// - Genera una contraseña segura al azar que no se muestra en pantalla.
-// - La guarda en una carpeta privada fuera del proyecto y de OneDrive
-//   (%USERPROFILE%\EcoSmart-privado\administrador.txt), legible solo por la cuenta actual de Windows.
-// - Si la cuenta ya existe, la vuelve administradora, la desbloquea y le pone una contraseña nueva.
-//
-// Uso: node --env-file=server/.env scripts/crear-admin.mjs
+
 import { randomInt } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -13,7 +7,6 @@ import path from 'node:path'
 import { createInterface } from 'node:readline'
 import pg from 'pg'
 
-// Lee línea por línea (funciona escribiendo a mano o con las respuestas ya preparadas)
 const lector = createInterface({ input: process.stdin })
 const lineas = lector[Symbol.asyncIterator]()
 const preguntar = async (texto) => {
@@ -31,14 +24,12 @@ if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
 const nombre = (await preguntar('Nombre completo: ')).trim() || 'Administración'
 lector.close()
 
-// Contraseña de 16 caracteres sin letras confusas (0/O, 1/l/I), con letras y números
 const LETRAS = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ'
 const NUMEROS = '23456789'
 const TODOS = LETRAS + NUMEROS
 let clave = ''
 while (!/[A-Za-z]/.test(clave) || !/\d/.test(clave)) clave = Array.from({ length: 16 }, () => TODOS[randomInt(TODOS.length)]).join('')
 
-// En la PC usa server/.env; para la base de la nube, la dirección DATABASE_URL
 const c = new pg.Client(process.env.DATABASE_URL ? { connectionString: process.env.DATABASE_URL } : undefined)
 await c.connect()
 let creada = false
@@ -77,9 +68,7 @@ try {
   await c.end()
 }
 
-// Carpeta privada: fuera del proyecto (no va a GitHub) y fuera de OneDrive (no se sube a la nube)
 const carpeta = process.env.ECOSMART_PRIVADO ?? path.join(os.homedir(), 'EcoSmart-privado')
-// La cuenta de la nube se guarda aparte para no pisar la de la PC
 const archivo = path.join(carpeta, process.env.DATABASE_URL ? 'administrador-nube.txt' : 'administrador.txt')
 mkdirSync(carpeta, { recursive: true })
 writeFileSync(
@@ -99,7 +88,6 @@ writeFileSync(
   'utf8',
 )
 clave = ''
-// Solo la cuenta actual de Windows puede abrir la carpeta y el archivo
 const usuarioWindows = process.env.USERNAME
 execFileSync('icacls', [carpeta, '/inheritance:r', '/grant:r', `${usuarioWindows}:(OI)(CI)F`], { stdio: 'ignore' })
 execFileSync('icacls', [archivo, '/inheritance:r', '/grant:r', `${usuarioWindows}:F`], { stdio: 'ignore' })

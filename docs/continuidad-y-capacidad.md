@@ -129,11 +129,8 @@ npm.cmd run servidor
 una misma IP, y el límite por IP (RNF04) los frenaría como si fueran uno solo.
 
 ```powershell
-# Solo páginas: 1000 consultas, 100 a la vez, cada una con la sesión de un usuario distinto
 node scripts/prueba-carga.mjs --url=http://localhost:3101/api --ruta=estado --tokens=scripts/tokens-carga.json --solicitudes=1000 --concurrencia=100
-# Mixta: además, el 10 % registra un reciclaje real (con foto JPEG), cada uno con otra cuenta
 node scripts/prueba-carga.mjs --url=http://localhost:3101/api --ruta=estado --tokens=scripts/tokens-carga.json --solicitudes=1000 --concurrencia=100 --escrituras=10
-# Para repetirla el mismo día sin chocar con el tope de 10 registros diarios por cuenta
 node --env-file=server/.env scripts/limpiar-carga.mjs --base=ecosmart_carga
 ```
 
