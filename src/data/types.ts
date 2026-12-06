@@ -222,6 +222,7 @@ export interface Configuracion {
   dominioInstitucional?: string // obsoleto: reemplazado por Db.instituciones
   topeDiario: number
   umbralConfianza: number // 0-1
+  revisionDesdeCantidad?: number // más unidades que esto → revisión individual comparando con la foto
   horasVencimientoCanje: number
   diasRetencionFotos: number
   modeloVersion: string

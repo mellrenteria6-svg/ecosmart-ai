@@ -116,6 +116,14 @@ describe('Registro de reciclaje (RF07–RF11)', () => {
     expect(dudoso.reciclaje.estado).toBe('en_revision')
   })
 
+  it('CP-RF09: más unidades que el límite va a revisión para comparar con la foto', async () => {
+    const pocas = await registrarReciclaje(datos({ cantidad: 5 }))
+    expect(pocas.reciclaje.estado).toBe('pendiente')
+    const muchas = await registrarReciclaje(datos({ cantidad: 6 }))
+    expect(muchas.reciclaje.estado).toBe('en_revision')
+    expect(muchas.reciclaje.motivoRevision).toMatch(/foto/)
+  })
+
   it('RN11: una cuenta bloqueada no puede registrar', async () => {
     await cambiarBloqueo(ADMIN, ESTUDIANTE, true, 'Prueba')
     await expect(registrarReciclaje(datos())).rejects.toThrow(/bloqueada/)
@@ -146,6 +154,8 @@ describe('Validación por lotes (RF12–RF14, RF29)', () => {
     const r = db().reciclajes.find((x) => x.id === 'r-004')!
     expect(r.cantidadFinal).toBe(4)
     expect(r.puntosEstimados).toBe(40)
+    // Entregó menos de lo que reportó: queda una alerta para el administrador
+    expect(db().alertas.some((a) => a.reciclajeId === 'r-004' && a.regla === 'Cantidad mayor a la entregada' && a.estado === 'abierta')).toBe(true)
   })
 
   it('CP-RF14: el lote es atómico; si un registro falla no se confirma ninguno', async () => {
@@ -339,6 +349,19 @@ describe('Reportes (RF24, RF27)', () => {
     const acreditados = db().movimientos.filter((m) => m.tipo === 'reciclaje' && ids.has(m.referenciaId)).reduce((t, m) => t + m.puntos, 0)
     expect(reporte.totales?.puntos).toBe(acreditados)
     expect(REPORTES).toHaveLength(8)
+  })
+
+  it('CP-RF22: el reporte de impacto suma cantidad validada × factor de cada material', () => {
+    const hoy = new Date().toISOString().slice(0, 10)
+    const hace30 = new Date(Date.now() - 30 * DIA).toISOString().slice(0, 10)
+    const filtros = { desde: hace30, hasta: hoy, puntoId: 'todos', categoriaId: 'todas', institucionId: 'todas' }
+    const reporte = REPORTES.find((r) => r.id === 'impacto')!.generar(db(), filtros)
+    const desde = new Date(hace30 + 'T00:00:00').getTime()
+    const esperado = db()
+      .reciclajes.filter((r) => r.estado === 'validado' && r.creadoEn >= desde)
+      .reduce((t, r) => t + (r.cantidadFinal ?? r.cantidadReportada) * db().categorias.find((c) => c.id === r.categoriaId)!.impacto.co2Kg, 0)
+    expect(reporte.totales?.co2).toBeCloseTo(esperado, 0)
+    expect(reporte.filas.every((f) => Number(f.validados) > 0)).toBe(true)
   })
 
   it('el filtro por universidad deja fuera a las demás', () => {

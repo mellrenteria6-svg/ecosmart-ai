@@ -113,6 +113,7 @@ export function crearDbSemilla(): Db {
     config: {
       topeDiario: 10,
       umbralConfianza: 0.7,
+      revisionDesdeCantidad: 5,
       horasVencimientoCanje: 72,
       diasRetencionFotos: 90,
       modeloVersion: 'clip-vit-b32-q8-zs-1.0',

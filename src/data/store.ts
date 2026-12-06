@@ -814,6 +814,7 @@ function actualizarConfig__local(adminId: string, cambios: Partial<Configuracion
     if (cambios.topeDiario !== undefined && !(cambios.topeDiario >= 1)) throw new ApiError('El tope diario debe ser al menos 1.')
     if (cambios.umbralConfianza !== undefined && !(cambios.umbralConfianza > 0 && cambios.umbralConfianza < 1)) throw new ApiError('El umbral debe estar entre 1 % y 99 %.')
     if (cambios.horasVencimientoCanje !== undefined && !(cambios.horasVencimientoCanje >= 1)) throw new ApiError('El vencimiento debe ser al menos 1 hora.')
+    if (cambios.revisionDesdeCantidad !== undefined && !(Number.isInteger(cambios.revisionDesdeCantidad) && cambios.revisionDesdeCantidad >= 1)) throw new ApiError('La cantidad para revisión debe ser un número entero de al menos 1.')
     const detalle = Object.entries(cambios)
       .map(([k, v]) => `${k}: ${String(d.config[k as keyof Configuracion])} → ${String(v)}`)
       .join('; ')
@@ -911,7 +912,14 @@ function registrarReciclaje__local(datos: DatosReciclaje): { reciclaje: Reciclaj
     }
     const corregido = datos.categoriaId !== datos.categoriaIa
     const baja = datos.confianzaIa < d.config.umbralConfianza
-    const motivos = [corregido && 'categoría corregida por el usuario', baja && `confianza de la IA menor a ${Math.round(d.config.umbralConfianza * 100)} %`].filter(Boolean)
+    // Muchas unidades: el recolector compara la cantidad con lo que se ve en la foto
+    const limite = d.config.revisionDesdeCantidad ?? 5
+    const muchas = datos.cantidad > limite
+    const motivos = [
+      corregido && 'categoría corregida por el usuario',
+      baja && `confianza de la IA menor a ${Math.round(d.config.umbralConfianza * 100)} %`,
+      muchas && `más de ${limite} ${cat.unidad}: comparar la cantidad con la foto`,
+    ].filter(Boolean)
 
     const reciclaje: Reciclaje = {
       id: nuevoId('r'),
@@ -1042,6 +1050,15 @@ function cerrarLote__local(recolectorId: string, puntoId: string, decisiones: De
           if (!dec.motivoCantidad?.trim()) throw new ApiError('Corregir la cantidad exige un motivo.')
           if (!(final >= cat.minimo && final <= cat.maximo)) throw new ApiError(`La cantidad debe estar entre ${cat.minimo} y ${cat.maximo} ${r.unidad}.`)
           r.motivoCantidad = dec.motivoCantidad.trim()
+          // Reportó más de lo que entregó: queda como antecedente para el administrador (RF26)
+          if (final < r.cantidadReportada) {
+            crearAlerta(d, {
+              regla: 'Cantidad mayor a la entregada',
+              evidencia: `Reportó ${r.cantidadReportada} ${r.unidad} de ${cat.nombre} y el recolector contó ${final}. Motivo: ${r.motivoCantidad}`,
+              usuarioId: r.usuarioId,
+              reciclajeId: r.id,
+            })
+          }
         }
         if (dueno.bloqueado) throw new ApiError(`La cuenta de ${dueno.nombre} está bloqueada; no se pueden acreditar puntos.`)
         r.cantidadFinal = final

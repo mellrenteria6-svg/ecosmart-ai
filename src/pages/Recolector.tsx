@@ -169,7 +169,7 @@ export function PendientesPunto({ usuario, puntoId }: { usuario: Usuario; puntoI
                         {dueno?.nombre} · {hace(r.creadoEn)} · IA {fmtPct(r.confianzaIa)}
                       </small>
                       <small>
-                        Reportado: {r.cantidadReportada} {r.unidad}
+                        Reportado: <b>{r.cantidadReportada} {r.unidad}</b> · compáralo con la foto
                       </small>
                     </div>
                     <div className="lote-controles">

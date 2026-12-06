@@ -338,6 +338,7 @@ function PasoFoto({ punto, onFoto, onVolver }: { punto: PuntoReciclaje; onFoto: 
       <button type="button" className="btn-disparador" onClick={capturar} disabled={!lista} aria-label="Tomar foto">
         <span />
       </button>
+      <p className="nota nota-centro"><b>Pon juntos todos los objetos que vas a reciclar</b> para que se vean en la foto.</p>
       <p className="nota nota-centro">En la Fase 1 solo se aceptan fotos tomadas en este momento: la galería está deshabilitada.</p>
       {error && <Alerta tono="error">{error}</Alerta>}
 
@@ -367,6 +368,7 @@ function PasoIa({
   const { db } = s
   const [categoria, setCategoria] = useState<string>('')
   const [cantidad, setCantidad] = useState(1)
+  const [todoEnFoto, setTodoEnFoto] = useState(false)
   const [clave] = useState(nuevaClaveIdempotencia) // misma clave en cada reintento
   const { error, cargando, ejecutar } = useAccion()
   const aceptadas = db.categorias.filter((c) => c.activa && punto.categorias.includes(c.id))
@@ -408,13 +410,15 @@ function PasoIa({
   const cat = db.categorias.find((c) => c.id === categoria)
   const corregido = ia && categoria !== ia.categoriaId
   const baja = ia && ia.confianza < db.config.umbralConfianza
+  const limiteFoto = db.config.revisionDesdeCantidad ?? 5
+  const muchas = cantidad > limiteFoto
   const fueraDelPunto = ia && !punto.categorias.includes(ia.categoriaId)
   const borrosa = foto.nitidez < UMBRAL_NITIDEZ
   const estadoIa = useEstadoIa()
   const estimado = cat ? Math.round(cantidad * cat.puntosPorUnidad) : 0
 
   async function enviar() {
-    if (!ia || !cat || bloqueada) return
+    if (!ia || !cat || bloqueada || !todoEnFoto) return
     const datos = {
       idempotencyKey: clave,
       usuarioId: usuario.id,
@@ -546,10 +550,18 @@ function PasoIa({
             )}
           </Campo>
 
-          {(corregido || baja) && (
+          <label className="check">
+            <input type="checkbox" checked={todoEnFoto} onChange={(e) => setTodoEnFoto(e.target.checked)} />
+            <span>
+              Las {cantidad} {cat.unidad === 'kg' ? 'kg' : `${cat.unidad}${cantidad === 1 ? '' : 's'}`} que reporto aparecen en la foto. Si el recolector cuenta menos, se corrige y queda registrado.
+            </span>
+          </label>
+
+          {(corregido || baja || muchas) && (
             <Alerta tono="warn" titulo="Este registro irá a revisión individual">
               {corregido ? 'Cambiaste la categoría propuesta por la IA. ' : ''}
-              {baja ? 'La confianza de la IA es baja. ' : ''}El recolector lo revisará con la foto antes de acreditar los puntos.
+              {baja ? 'La confianza de la IA es baja. ' : ''}
+              {muchas ? `Reportas más de ${limiteFoto} ${cat.unidad === 'kg' ? 'kg' : `${cat.unidad}s`}. ` : ''}El recolector comparará la foto con la cantidad antes de acreditar los puntos.
             </Alerta>
           )}
 
@@ -559,7 +571,7 @@ function PasoIa({
               <b>≈ {estimado} pts</b>
               <small>Se suman cuando el recolector valide</small>
             </div>
-            <button type="button" className="btn btn-acento btn-lg" onClick={enviar} disabled={cargando}>
+            <button type="button" className="btn btn-acento btn-lg" onClick={enviar} disabled={cargando || !todoEnFoto} title={todoEnFoto ? undefined : 'Confirma que todo aparece en la foto'}>
               {s.online ? 'Registrar reciclaje' : 'Guardar sin conexión'}
             </button>
           </div>

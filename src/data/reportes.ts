@@ -260,36 +260,49 @@ export const REPORTES: DefReporte[] = [
     },
   },
   {
-    id: 'ecopoints',
+    id: 'impacto',
     numero: 5,
-    titulo: 'Movimientos de EcoPoints',
-    descripcion: 'Libro de movimientos: puntos otorgados, canjeados, devueltos y ajustes.',
-    usaPunto: false,
-    usaCategoria: false,
+    titulo: 'Impacto ambiental',
+    descripcion: 'CO₂, agua y energía que se evitaron gastar gracias al material validado, por categoría.',
+    usaPunto: true,
+    usaCategoria: true,
     usaInstitucion: true,
     generar(db, f) {
-      const { ini, fin } = rango(f)
-      const inst = deInstitucion(db, f)
-      const movs = db.movimientos.filter((m) => inst(m.usuarioId) && m.creadoEn >= ini && m.creadoEn <= fin).sort((a, b) => a.creadoEn - b.creadoEn)
-      const suma = (tipo: string) => movs.filter((m) => m.tipo === tipo).reduce((t, m) => t + m.puntos, 0)
-      const TIPO: Record<string, string> = { reciclaje: 'Reciclaje', canje: 'Canje', devolucion: 'Devolución', ajuste: 'Ajuste' }
-      const enCirculacion = db.movimientos.filter((m) => inst(m.usuarioId)).reduce((t, m) => t + m.puntos, 0)
+      const val = reciclajesFiltrados(db, f).filter((r) => r.estado === 'validado')
+      const filas = db.categorias
+        .map((c) => {
+          const rs = val.filter((r) => r.categoriaId === c.id)
+          const cantidad = rs.reduce((t, r) => t + (r.cantidadFinal ?? r.cantidadReportada), 0)
+          return {
+            categoria: c.nombre,
+            validados: rs.length,
+            cantidad: r1(cantidad),
+            unidad: c.unidad,
+            co2: r1(cantidad * c.impacto.co2Kg),
+            agua: r1(cantidad * c.impacto.aguaL),
+            energia: r1(cantidad * c.impacto.energiaKwh),
+          }
+        })
+        .filter((x) => x.validados > 0)
+        .sort((a, b) => b.co2 - a.co2)
+      const total = (k: 'co2' | 'agua' | 'energia') => r1(filas.reduce((t, x) => t + x[k], 0))
       return {
         columnas: [
-          { clave: 'fecha', titulo: 'Fecha' },
-          { clave: 'usuario', titulo: 'Usuario' },
-          { clave: 'tipo', titulo: 'Tipo' },
-          { clave: 'descripcion', titulo: 'Descripción' },
-          { clave: 'puntos', titulo: 'Puntos', num: true },
+          { clave: 'categoria', titulo: 'Categoría' },
+          { clave: 'validados', titulo: 'Reciclajes validados', num: true },
+          { clave: 'cantidad', titulo: 'Cantidad', num: true },
+          { clave: 'unidad', titulo: 'Unidad' },
+          { clave: 'co2', titulo: 'CO₂ evitado (kg)', num: true },
+          { clave: 'agua', titulo: 'Agua ahorrada (L)', num: true },
+          { clave: 'energia', titulo: 'Energía ahorrada (kWh)', num: true },
         ],
-        filas: movs.map((m) => ({ fecha: fh(m.creadoEn), usuario: nombreUsuario(db, m.usuarioId), tipo: TIPO[m.tipo], descripcion: m.descripcion, puntos: m.puntos })),
-        totales: { fecha: 'Neto del periodo', puntos: movs.reduce((t, m) => t + m.puntos, 0) },
+        filas,
+        totales: { categoria: 'Total', validados: val.length, co2: total('co2'), agua: total('agua'), energia: total('energia') },
         resumen: [
-          { etiqueta: 'Otorgados', valor: `+${suma('reciclaje')}` },
-          { etiqueta: 'Canjeados', valor: String(suma('canje')) },
-          { etiqueta: 'Devoluciones', valor: `+${suma('devolucion')}` },
-          { etiqueta: 'Ajustes', valor: String(suma('ajuste')) },
-          { etiqueta: 'En circulación (hoy)', valor: String(enCirculacion) },
+          { etiqueta: 'CO₂ evitado', valor: `${total('co2')} kg` },
+          { etiqueta: 'Agua ahorrada', valor: `${total('agua')} L` },
+          { etiqueta: 'Energía ahorrada', valor: `${total('energia')} kWh` },
+          { etiqueta: 'Factores de impacto', valor: `versión ${db.config.factorImpactoVersion}` },
         ],
       }
     },

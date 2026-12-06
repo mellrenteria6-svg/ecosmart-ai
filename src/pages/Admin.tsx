@@ -476,7 +476,7 @@ export function AdminCategorias({ usuario }: { usuario: Usuario }) {
             e.preventDefault()
             setOkCfg(false)
             const ok = await accCfg.ejecutar(async () => {
-              await actualizarConfig(usuario.id, { topeDiario: cfg.topeDiario, umbralConfianza: cfg.umbralConfianza, horasVencimientoCanje: cfg.horasVencimientoCanje })
+              await actualizarConfig(usuario.id, { topeDiario: cfg.topeDiario, umbralConfianza: cfg.umbralConfianza, horasVencimientoCanje: cfg.horasVencimientoCanje, revisionDesdeCantidad: cfg.revisionDesdeCantidad ?? 5 })
               return true
             })
             if (ok) setOkCfg(true)
@@ -484,6 +484,7 @@ export function AdminCategorias({ usuario }: { usuario: Usuario }) {
         >
           <Campo etiqueta="Tope diario por usuario">{(id) => <input id={id} className="input" type="number" min={1} value={cfg.topeDiario} onChange={(e) => setCfg({ ...cfg, topeDiario: Number(e.target.value) })} />}</Campo>
           <Campo etiqueta="Umbral de confianza IA (%)">{(id) => <input id={id} className="input" type="number" min={1} max={99} value={Math.round(cfg.umbralConfianza * 100)} onChange={(e) => setCfg({ ...cfg, umbralConfianza: Number(e.target.value) / 100 })} />}</Campo>
+          <Campo etiqueta="Revisar con la foto si reporta más de (unidades)">{(id) => <input id={id} className="input" type="number" min={1} step={1} value={cfg.revisionDesdeCantidad ?? 5} onChange={(e) => setCfg({ ...cfg, revisionDesdeCantidad: Number(e.target.value) })} />}</Campo>
           <Campo etiqueta="Vencimiento de canje (horas)">{(id) => <input id={id} className="input" type="number" min={1} value={cfg.horasVencimientoCanje} onChange={(e) => setCfg({ ...cfg, horasVencimientoCanje: Number(e.target.value) })} />}</Campo>
           <div className="form-grid-fin">
             <button className="btn btn-tinta">Guardar parámetros</button>

@@ -104,6 +104,7 @@ export async function cargarDb(c: PoolClient): Promise<Db> {
     config: {
       topeDiario: cfg.tope_diario as number,
       umbralConfianza: cfg.umbral_confianza as number,
+      revisionDesdeCantidad: cfg.revision_desde_cantidad as number,
       horasVencimientoCanje: cfg.horas_vencimiento_canje as number,
       diasRetencionFotos: cfg.dias_retencion_fotos as number,
       modeloVersion: cfg.modelo_version as string,
@@ -380,7 +381,7 @@ async function sincronizarPares(c: PoolClient, tabla: string, colA: string, colB
 
 export async function guardarCambios(c: PoolClient, antes: Db, despues: Db) {
   // Configuración
-  const cfg = (d: Db) => ({ tope_diario: d.config.topeDiario, umbral_confianza: d.config.umbralConfianza, horas_vencimiento_canje: d.config.horasVencimientoCanje, dias_retencion_fotos: d.config.diasRetencionFotos, modelo_version: d.config.modeloVersion, factor_impacto_version: d.config.factorImpactoVersion })
+  const cfg = (d: Db) => ({ tope_diario: d.config.topeDiario, umbral_confianza: d.config.umbralConfianza, revision_desde_cantidad: d.config.revisionDesdeCantidad ?? 5, horas_vencimiento_canje: d.config.horasVencimientoCanje, dias_retencion_fotos: d.config.diasRetencionFotos, modelo_version: d.config.modeloVersion, factor_impacto_version: d.config.factorImpactoVersion })
   const cAntes = cfg(antes)
   const cDespues = cfg(despues)
   const cambios = (Object.keys(cDespues) as (keyof typeof cDespues)[]).filter((k) => cDespues[k] !== cAntes[k])
