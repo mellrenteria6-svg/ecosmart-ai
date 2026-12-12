@@ -1,7 +1,3 @@
-// Aplicación Express de EcoSmart AI (API REST sobre PostgreSQL). La arranca server/index.ts
-// y la usan las pruebas de integración.
-// Las reglas de negocio son las mismas de la aplicación (src/data/store.ts): el servidor
-// carga la base, ejecuta la acción y guarda las diferencias en una sola transacción.
 import compression from 'compression'
 import express from 'express'
 import type { NextFunction, Request, Response } from 'express'
@@ -19,7 +15,7 @@ import * as auth from './auth'
 import * as push from './push'
 import { ErrorHttp } from './auth'
 import { datosReciclaje } from './validacion'
-import { avisarCartero, correoActivo, destinoDemostracion, esCorreoDeDemostracion } from './correo'
+import { avisarCartero, correoActivo, esCorreoDeDemostracion } from './correo'
 
 const BANDEJA_DEMO = process.env.BANDEJA_DEMO !== '0' // bandeja de correo simulada (solo para demostración)
 
@@ -28,16 +24,12 @@ const inicioSolicitud = (req: object) => llegadas.get(req) ?? performance.now()
 
 export const app = express()
 app.disable('x-powered-by')
-// Detrás de un proxy con HTTPS (Nginx, Render, Railway…): se confía en su cabecera X-Forwarded-*
-// para saber la IP real (límite de peticiones) y si la conexión fue segura.
+
 if (process.env.CONFIAR_PROXY === '1') app.set('trust proxy', 1)
 const FORZAR_HTTPS = process.env.FORZAR_HTTPS === '1'
 
-// Cabeceras de seguridad (RNF04)
 app.use((req, res, next) => {
-  // La revisión de salud del alojamiento llega por dentro, sin HTTPS: no se redirige
   if (FORZAR_HTTPS && !req.secure && req.path !== '/api/salud') {
-    // Todo acceso usa HTTPS: lo que llegue por HTTP se redirige (308 conserva el método y el cuerpo)
     return void res.redirect(308, `https://${req.headers.host ?? 'localhost'}${req.originalUrl}`)
   }
   if (req.secure) res.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
@@ -51,15 +43,13 @@ app.use((req, res, next) => {
   next()
 })
 app.use((req, _res, next) => {
-  llegadas.set(req, performance.now()) // para Server-Timing
+  llegadas.set(req, performance.now()) 
   next()
 })
-app.use(compression()) // respuestas JSON comprimidas (RNF02)
-app.use(express.json({ limit: '1mb' })) // las fotos viajan como JPEG comprimido (máx. ~700 KB en base64)
+app.use(compression()) 
+app.use(express.json({ limit: '1mb' })) 
 
-// ---------------------------------------------------------------------------
-// Límite de peticiones por IP (RNF04)
-// ---------------------------------------------------------------------------
+
 export function limite(maximo: number, ventanaMs: number) {
   const golpes = new Map<string, number[]>()
   return (req: Request, res: Response, next: NextFunction) => {
@@ -75,12 +65,7 @@ export function limite(maximo: number, ventanaMs: number) {
 
 const tokenDe = (req: Request) => req.headers.authorization?.replace(/^Bearer\s+/i, '') || undefined
 
-// ---------------------------------------------------------------------------
-// Memoria intermedia (RNF02, RNF09): las consultas leen una copia en memoria de la base y
-// no esperan a las escrituras. Cada escritura confirmada reemplaza la copia; además se
-// vuelve a leer de PostgreSQL cada VIGENCIA_MS por si alguien cambió datos desde fuera
-// (pgAdmin, migraciones). Pensado para un solo servidor; con varios, bajar la vigencia.
-// ---------------------------------------------------------------------------
+
 const VIGENCIA_MS = Number(process.env.CACHE_MS ?? 15_000)
 interface Memoria {
   db: Db
@@ -91,8 +76,6 @@ interface Memoria {
 }
 let memoria: Memoria | null = null
 let leyendo: Promise<Memoria> | null = null
-// El EcoRanking y el resumen público pueden tener hasta unos segundos de atraso: recalcularlos
-// en cada escritura frenaría al servidor cuando muchos usuarios reciclan a la vez
 const VIGENCIA_RANKING_MS = Number(process.env.RANKING_MS ?? 10_000)
 let rankingCalculadoEn = 0
 
@@ -104,29 +87,23 @@ function firmaRanking(db: Db) {
 
 const vigente = (m: Memoria | null): m is Memoria => !!m && Date.now() - m.leidaEn < VIGENCIA_MS
 function recordar(db: Db) {
-  // Las fotos recién subidas ya quedaron guardadas en PostgreSQL: en memoria solo se deja la marca
-  // (los registros están congelados: se reemplaza la fila por una copia con la marca)
   db.reciclajes.forEach((r, i) => {
     if (r.foto && r.foto !== FOTO_EN_BASE) db.reciclajes[i] = Object.freeze({ ...r, foto: FOTO_EN_BASE })
   })
   const anterior = memoria
   memoria = { db, leidaEn: Date.now() }
-  // Solo se reutilizan si ningún EcoPoint cambió: los puntos y el resumen salen de los movimientos
-  // (que solo se agregan, nunca se editan); también se recalcula si alguien cambió su anonimato
   const mismosPuntos = !!anterior && firmaRanking(anterior.db) === firmaRanking(db)
   if (anterior && mismosPuntos && Date.now() - rankingCalculadoEn < VIGENCIA_RANKING_MS) {
     memoria.rankings = anterior.rankings
     memoria.resumen = anterior.resumen
   }
 }
-/** Olvida la copia en memoria (por ejemplo, tras crear una cuenta). */
 export function olvidarMemoria() {
   memoria = null
 }
 
 async function leerParaConsulta(): Promise<Memoria> {
   if (vigente(memoria)) return memoria
-  // Una sola lectura aunque lleguen muchas consultas a la vez
   leyendo ??= (async () => {
     const c = await pool.connect()
     try {
@@ -140,7 +117,6 @@ async function leerParaConsulta(): Promise<Memoria> {
   return leyendo
 }
 
-/** Ranking y resumen se calculan una vez por versión de la base, no en cada consulta. */
 function derivados(m: Memoria) {
   if (!m.rankings) {
     m.rankings = calcularRankingsCompletos(m.db)
@@ -151,12 +127,6 @@ function derivados(m: Memoria) {
   return { rankings: m.rankings, resumen: m.resumen, indices: m.indices }
 }
 
-// ---------------------------------------------------------------------------
-// Ejecución de acciones: una a la vez y dentro de una transacción
-// ---------------------------------------------------------------------------
-// Commit en grupo (RNF02, RNF09): las acciones que llegan mientras se guarda otra esperan juntas
-// y luego se aplican una tras otra en memoria, cada una con sus reglas y su propio resultado, y se
-// guardan en UNA sola transacción. Con 100 personas a la vez esto evita una fila de segundos.
 const LOTE_MAXIMO = Number(process.env.LOTE_MAXIMO ?? 50)
 interface Trabajo {
   usuarioId: string | null
@@ -193,13 +163,10 @@ async function ejecutarLote(lote: Trabajo[]) {
   try {
     await c.query('BEGIN')
     await c.query('SELECT pg_advisory_xact_lock(4242)') // también serializa varios servidores
-    // Con la copia vigente no se relee nada; solo las cuentas si alguien que actúa aún no está (cuenta recién creada).
-    // Es seguro: al guardar solo se escriben las columnas que cada acción cambió.
     let antes: Db = vigente(memoria) ? memoria.db : await cargarDb(c)
     if (lote.some((t) => t.usuarioId && !antes.usuarios.some((u) => u.id === t.usuarioId))) antes = { ...antes, usuarios: await cargarUsuarios(c) }
-    // Sin copiar: cada transacción del motor trabaja sobre su propia copia y "antes" no se modifica
     motorServidor.cargar(antes, { congelar: true })
-    procesarVencimientos() // vence canjes y devuelve puntos (RN15)
+    procesarVencimientos() 
     aplicarRetencionFotos() // borra fotos con más días que la retención (RNF05)
     for (const t of lote) {
       const previo = motorServidor.db()
@@ -275,6 +242,8 @@ const ACCIONES: Record<NombreAccion, (yo: Usuario, args: unknown[]) => unknown> 
   reactivarCategoria: (yo, [, id]) => accionesLocales.reactivarCategoria(yo.id, id as string),
   resolverAlerta: (yo, [, id, e, r]) => accionesLocales.resolverAlerta(yo.id, id as string, e as never, r as string),
   cambiarAnonimatoRanking: (yo, [, b]) => accionesLocales.cambiarAnonimatoRanking(yo.id, !!b),
+  cambiarNombre: (yo, [, n]) => accionesLocales.cambiarNombre(yo.id, String(n ?? '')),
+  cambiarFotoPerfil: (yo, [, f]) => accionesLocales.cambiarFotoPerfil(yo.id, String(f ?? '')),
   guardarInstitucion: (yo, [, d]) => accionesLocales.guardarInstitucion(yo.id, d as never),
 }
 // El primer argumento que manda el navegador (el id de quien actúa) se ignora: se usa el de la sesión.
@@ -287,7 +256,7 @@ const api = express.Router()
 
 api.get('/salud', async (_req, res) => {
   const { rows } = await pool.query('SELECT version() AS v')
-  res.json({ ok: true, postgres: String(rows[0].v).split(',')[0], correoReal: correoActivo(), correoDemoReal: correoActivo() && destinoDemostracion() !== null })
+  res.json({ ok: true, postgres: String(rows[0].v).split(',')[0], correoReal: correoActivo(), correoDemoReal: false })
 })
 
 // Datos de la página: lectura sin bloqueo desde la copia en memoria
@@ -420,11 +389,14 @@ api.post('/admin/cuentas', limite(30, 60_000), async (req, res) => {
 const rutasAuth = express.Router()
 rutasAuth.use((req, res, next) => (req.path === '/logout' ? next() : limiteAuth(req, res, next)))
 rutasAuth.post('/registro', async (req, res) => void res.json(await auth.registrar(req.body)))
-rutasAuth.post('/reenviar', async (req, res) => void res.json(await auth.reenviarVerificacion(req.body?.correo)))
-rutasAuth.post('/verificar', async (req, res) => void res.json(await auth.verificarCorreo(req.body?.token)))
 rutasAuth.post('/login', async (req, res) => void res.json(await auth.iniciarSesion(req.body?.correo, req.body?.password)))
 rutasAuth.post('/recuperar', async (req, res) => void res.json(await auth.solicitarRestablecimiento(req.body?.correo)))
 rutasAuth.post('/restablecer', async (req, res) => void res.json(await auth.restablecerPassword(req.body?.correo, req.body?.codigo, req.body?.password)))
+rutasAuth.post('/cambiar-password', async (req, res) => {
+  const id = await auth.usuarioDeToken(tokenDe(req))
+  if (!id) return void res.status(401).json({ error: 'Tu sesión expiró. Vuelve a iniciar sesión.' })
+  res.json(await auth.cambiarPassword(id, req.body?.actual, req.body?.nueva))
+})
 rutasAuth.post('/logout', async (req, res) => {
   const id = await auth.usuarioDeToken(tokenDe(req))
   if (id) await auth.cerrarSesion(id)
@@ -437,8 +409,8 @@ api.use('/auth', rutasAuth)
 if (BANDEJA_DEMO)
   api.get('/correos', async (_req, res) => {
     const correos = await auth.bandejaSimulada()
-    // Si además los de demostración van al buzón del proyecto, la bandeja queda vacía
-    const visibles = !correoActivo() ? correos : destinoDemostracion() ? [] : correos.filter((c: { para: string }) => esCorreoDeDemostracion(c.para))
+    // Con correo real, solo se ven los de las cuentas ficticias (los demás llegan a su buzón)
+    const visibles = !correoActivo() ? correos : correos.filter((c: { para: string }) => esCorreoDeDemostracion(c.para))
     res.json({ correos: visibles })
   })
 

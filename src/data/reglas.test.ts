@@ -17,7 +17,11 @@ import {
   guardarPunto,
   guardarRecompensa,
   institucionPorCorreo,
-  institucionParaRegistro,
+  crearCuentaInterna__local,
+  accionesLocales,
+  iniciarSesion,
+  cambiarPassword,
+  registrar,
   correoValido,
   motorServidor,
   procesarVencimientos,
@@ -122,6 +126,30 @@ describe('Registro de reciclaje (RF07–RF11)', () => {
     const muchas = await registrarReciclaje(datos({ cantidad: 6 }))
     expect(muchas.reciclaje.estado).toBe('en_revision')
     expect(muchas.reciclaje.motivoRevision).toMatch(/foto/)
+  })
+
+  it('RF26: el mismo material en otro punto poco después va a revisión y deja una alerta', async () => {
+    const primero = await registrarReciclaje(datos({ cantidad: 1 }))
+    expect(primero.reciclaje.estado).toBe('pendiente')
+    const otroPunto = await registrarReciclaje(datos({ codigoPunto: 'ECO-ING-03', cantidad: 1 }))
+    expect(otroPunto.reciclaje.estado).toBe('en_revision')
+    expect(otroPunto.reciclaje.motivoRevision).toMatch(/Biblioteca central/)
+    expect(db().alertas.some((a) => a.regla === 'Mismo material en otro punto' && a.reciclajeId === otroPunto.reciclaje.id)).toBe(true)
+    // Otro material no levanta la alerta
+    const lata = await registrarReciclaje(datos({ codigoPunto: 'ECO-ING-03', categoriaId: 'cat-lata', categoriaIa: 'cat-lata', cantidad: 1 }))
+    expect(lata.reciclaje.estado).toBe('pendiente')
+  })
+
+  it('RF26: el mismo material dos veces en el mismo punto no levanta esta alerta', async () => {
+    await registrarReciclaje(datos({ cantidad: 1 }))
+    const segundo = await registrarReciclaje(datos({ cantidad: 1 }))
+    expect(segundo.reciclaje.estado).toBe('pendiente')
+  })
+
+  it('RF26: el mismo material en otro punto horas después no levanta la alerta', async () => {
+    await registrarReciclaje(datos({ cantidad: 1, creadoEn: Date.now() - 3 * 3_600_000 }))
+    const despues = await registrarReciclaje(datos({ codigoPunto: 'ECO-ING-03', cantidad: 1 }))
+    expect(despues.reciclaje.estado).toBe('pendiente')
   })
 
   it('RN11: una cuenta bloqueada no puede registrar', async () => {
@@ -233,6 +261,13 @@ describe('EcoPoints y canjes (RF15, RF18–RF20, RN07, RN08, RN15)', () => {
     await expect(crearAjuste(ESTUDIANTE, ESTUDIANTE, 500, 'Trampa')).rejects.toThrow(/permiso/)
   })
 
+  it('no se aceptan números negativos en el ajuste, el costo ni el stock', async () => {
+    await expect(crearAjuste(ADMIN, ESTUDIANTE, -5, 'Restar')).rejects.toThrow(/negativos/)
+    const base = { nombre: 'Negativa', descripcion: '', responsable: 'Admin', activa: false, emoji: '🎁', procedencia: 'Campus', tipo: 'beneficio' as const, vigenciaDesde: '2026-01-01', vigenciaHasta: '2026-12-31' }
+    await expect(guardarRecompensa(ADMIN, { ...base, costo: -10, stock: 5 })).rejects.toThrow(/negativos/)
+    await expect(guardarRecompensa(ADMIN, { ...base, costo: 10, stock: -1 })).rejects.toThrow(/negativos/)
+  })
+
   it('CP-RF17: no se activa una recompensa sin costo positivo o con vigencia incoherente', async () => {
     const base = { nombre: 'Prueba', descripcion: '', stock: 5, responsable: 'Admin', activa: true, emoji: '🎁', procedencia: 'Campus', tipo: 'beneficio' as const }
     await expect(guardarRecompensa(ADMIN, { ...base, costo: 0, vigenciaDesde: '2026-01-01', vigenciaHasta: '2026-12-31' })).rejects.toThrow(/costo/)
@@ -320,15 +355,64 @@ describe('Universidades (RN01 ajustada)', () => {
     expect(institucionPorCorreo(db(), 'x@falso-espol.edu.ec')).toBeUndefined()
   })
 
-  it('CP-RF01: un correo de otro dominio queda en Invitados; desactivarla vuelve a exigir universidad', async () => {
-    expect(institucionParaRegistro(db(), 'ana@espol.edu.ec')?.siglas).toBe('ESPOL')
-    expect(institucionParaRegistro(db(), 'x@gmail.com')?.id).toBe('inst-invitados')
+  it('cada persona puede poner o quitar su foto de perfil (solo JPEG pequeño)', () => {
+    const foto = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ=='
+    expect(accionesLocales.cambiarFotoPerfil(ESTUDIANTE, foto)).toBe(foto)
+    expect(db().usuarios.find((u) => u.id === ESTUDIANTE)?.fotoPerfil).toBe(foto)
+    expect(() => accionesLocales.cambiarFotoPerfil(ESTUDIANTE, 'data:image/png;base64,iVBOR')).toThrow(/no se puede usar/)
+    expect(() => accionesLocales.cambiarFotoPerfil(ESTUDIANTE, 'data:image/jpeg;base64,/9j/' + 'A'.repeat(300000))).toThrow(/no se puede usar/)
+    expect(accionesLocales.cambiarFotoPerfil(ESTUDIANTE, '')).toBe('')
+  })
+
+  it('cada persona puede cambiar su nombre desde su perfil', () => {
+    expect(accionesLocales.cambiarNombre(ESTUDIANTE, '  Valeria   Gómez Ruiz ')).toBe('Valeria Gómez Ruiz')
+    expect(db().usuarios.find((u) => u.id === ESTUDIANTE)?.nombre).toBe('Valeria Gómez Ruiz')
+    expect(db().auditoria.some((a) => a.accion === 'Cambiar nombre' && a.entidadId === ESTUDIANTE)).toBe(true)
+    expect(() => accionesLocales.cambiarNombre(ESTUDIANTE, ' ')).toThrow(/Escribe tu nombre/)
+  })
+
+  it('cambiar la contraseña desde el perfil pide la actual', async () => {
+    await registrar({ nombre: 'Luis Pérez', correo: 'luis@gmail.com', facultad: '', password: 'Clave2026x', consentimiento: true })
+    await iniciarSesion('luis@gmail.com', 'Clave2026x')
+    await expect(cambiarPassword('Equivocada1', 'Nueva2026x')).rejects.toThrow(/actual no es correcta/)
+    await expect(cambiarPassword('Clave2026x', 'corta')).rejects.toThrow(/8 caracteres/)
+    await expect(cambiarPassword('Clave2026x', 'Clave2026x')).rejects.toThrow(/distinta/)
+    await cambiarPassword('Clave2026x', 'Nueva2026x')
+    await expect(iniciarSesion('luis@gmail.com', 'Clave2026x')).rejects.toThrow(/incorrectos/)
+    expect((await iniciarSesion('luis@gmail.com', 'Nueva2026x')).tipo).toBe('ok')
+    expect(db().auditoria.some((a) => a.accion === 'Cambiar contraseña')).toBe(true)
+  })
+
+  it('CP-RF01: cualquier correo entra como invitado; los de universidad y del personal solo si la administración los creó', async () => {
     expect(correoValido('x@gmail.com')).toBe(true)
     expect(correoValido('sin-arroba')).toBe(false)
-    expect(correoValido('a@b')).toBe(false)
-    const inv = db().instituciones.find((i) => i.id === 'inst-invitados')!
-    await guardarInstitucion(ADMIN, { id: inv.id, nombre: inv.nombre, siglas: inv.siglas, dominios: [], activa: false })
-    expect(institucionParaRegistro(db(), 'x@gmail.com')).toBeUndefined()
+    const datos = { nombre: 'Ana Torres', facultad: '', password: 'Clave2026x', consentimiento: true }
+    // Correo de universidad o del personal sin crear: no hay registro
+    await expect(registrar({ ...datos, correo: 'ana@espol.edu.ec' })).rejects.toThrow(/no está habilitado/)
+    await expect(registrar({ ...datos, correo: 'ana@recolector.eco.smart.com' })).rejects.toThrow(/no está habilitado/)
+    // Cualquier otro correo entra como invitado, sin facultad
+    expect(await registrar({ ...datos, facultad: 'Ingeniería', correo: 'ana@gmail.com' })).toMatchObject({ rol: 'usuario', institucionId: 'inst-invitados', facultad: '', verificado: true })
+    // Solo la administración crea correos
+    expect(() => crearCuentaInterna__local(ESTUDIANTE, { nombre: '', usuario: 'ana', rol: 'usuario', institucionId: 'inst-espol', facultad: '' })).toThrow(/permiso/)
+    const { correo } = crearCuentaInterna__local(ADMIN, { nombre: '', usuario: 'ana.torres', rol: 'usuario', institucionId: 'inst-espol', facultad: 'Ingeniería' })
+    expect(correo).toBe('ana.torres@eco.smart.com')
+    expect(() => crearCuentaInterna__local(ADMIN, { nombre: '', usuario: 'ana.torres', rol: 'usuario', institucionId: 'inst-espol', facultad: '' })).toThrow(/Ya existe/)
+    // Antes de registrarse no puede entrar
+    await expect(iniciarSesion(correo, 'Cualquiera1')).rejects.toThrow(/aún no está registrada/)
+    const u = await registrar({ ...datos, correo })
+    // @eco.smart.com no es de una universidad: queda en Invitados, sin facultad
+    expect(u).toMatchObject({ nombre: 'Ana Torres', rol: 'usuario', institucionId: 'inst-invitados', facultad: '', verificado: true })
+    await expect(registrar({ ...datos, correo })).rejects.toThrow(/ya está registrada/)
+    // También para recolectores, aliados y administradores
+    expect(crearCuentaInterna__local(ADMIN, { nombre: '', usuario: 'rosa', rol: 'recolector', institucionId: 'inst-invitados', facultad: '' }).correo).toBe('rosa@recolector.eco.smart.com')
+    // Los invitados no llevan facultad
+    const { correo: invitado } = crearCuentaInterna__local(ADMIN, { nombre: '', usuario: 'pepe', rol: 'usuario', institucionId: 'inst-invitados', facultad: 'Ingeniería' })
+    expect(motorServidor.db().usuarios.find((x) => x.correo === invitado)?.facultad).toBe('')
+    // Con el correo de su universidad, el dominio decide la universidad y lleva facultad
+    const { correo: deEspol } = crearCuentaInterna__local(ADMIN, { nombre: '', usuario: 'luis.paz@espol.edu.ec', rol: 'usuario', institucionId: 'inst-invitados', facultad: 'Educación' })
+    expect(motorServidor.db().usuarios.find((x) => x.correo === deEspol)).toMatchObject({ institucionId: 'inst-espol', facultad: 'Educación' })
+    const { correo: deGmail } = crearCuentaInterna__local(ADMIN, { nombre: '', usuario: 'luis.paz@gmail.com', rol: 'usuario', institucionId: 'inst-espol', facultad: 'Educación' })
+    expect(motorServidor.db().usuarios.find((x) => x.correo === deGmail)).toMatchObject({ institucionId: 'inst-invitados', facultad: '' })
   })
 
   it('un dominio pertenece a una sola universidad', async () => {

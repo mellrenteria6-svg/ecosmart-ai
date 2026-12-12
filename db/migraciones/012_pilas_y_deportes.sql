@@ -2,8 +2,7 @@ SET client_encoding = 'UTF8';
 
 BEGIN;
 
--- Pilas y baterías con un código fijo ('cat-pilas') para que la IA la reconozca.
--- Si ya existía creada desde la administración (con un código al azar) y nadie la usó, se reemplaza.
+
 DO $$
 DECLARE
   vieja categoria_residuo%ROWTYPE;
@@ -42,10 +41,8 @@ SELECT p, 'cat-pilas' FROM unnest(ARRAY['p-biblioteca', 'p-ingenieria']) AS p
 WHERE EXISTS (SELECT 1 FROM punto_reciclaje WHERE id = p)
 ON CONFLICT DO NOTHING;
 
--- El complejo deportivo vuelve a recibir reciclajes
 UPDATE punto_reciclaje SET estado = 'activo' WHERE id = 'p-deportes';
 
--- Su recolector debe tener una asignación vigente
 UPDATE asignacion_recolector SET hasta = CURRENT_DATE + 90
 WHERE punto_id = 'p-deportes' AND activa AND hasta < CURRENT_DATE;
 

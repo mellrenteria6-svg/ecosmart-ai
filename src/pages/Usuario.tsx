@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import type { FormEvent } from 'react'
 import {
   cancelarCanje,
   crearCanje,
@@ -11,12 +12,17 @@ import {
   saldoConfirmado,
   useStore,
   eliminarMiCuenta,
+  cambiarNombre,
+  INSTITUCION_INVITADOS,
+  cambiarPassword,
 } from '../data/store'
 import type { Recompensa, Usuario } from '../data/types'
 import { Alerta, Campo, Encabezado, EntradaContrasena, EstadoBadge, Modal, Puntos, Vacio, useAccion } from '../components/ui'
 import { ChipCategoria, MapaCampus, Qr, ImagenReciclaje } from '../components/Visual'
 import { ColaOffline } from './Reciclar'
 import { Insignias } from './Comunidad'
+import { facultadDe } from '../data/analitica'
+import { EditarFotoPerfil } from '../components/FotoPerfil'
 import { AvisosPush } from '../components/AvisosPush'
 import { desactivar as desactivarAvisos } from '../lib/push'
 import { ETIQUETA_CANJE, ETIQUETA_PUNTO, ETIQUETA_RECICLAJE, fmtFecha, fmtFechaHora, fmtNumero, fmtPct, hace, tiempoRestante } from '../lib/formato'
@@ -42,7 +48,7 @@ export function InicioUsuario({ usuario }: { usuario: Usuario }) {
             <span>
               {saludo}, {usuario.nombre.split(' ')[0]}
             </span>
-            <span className="boleto-id">{usuario.facultad.toUpperCase()}</span>
+            <span className="boleto-id">{(facultadDe(usuario) || 'Invitado').toUpperCase()}</span>
           </div>
           <p className="boleto-etiqueta">EcoPoints confirmados</p>
           <p className="boleto-saldo">{fmtNumero(saldo)}</p>
@@ -555,28 +561,89 @@ export function Notificaciones({ usuario }: { usuario: Usuario }) {
 export function Perfil({ usuario }: { usuario: Usuario }) {
   const { db } = useStore()
   const esUsuario = usuario.rol === 'usuario'
+  const [editando, setEditando] = useState(false)
+  const [cambiandoClave, setCambiandoClave] = useState(false)
+  const [nombre, setNombre] = useState(usuario.nombre)
+  const { error, setError, cargando, ejecutar } = useAccion()
+  async function guardarNombre(e: FormEvent) {
+    e.preventDefault()
+    const r = await ejecutar(() => cambiarNombre(usuario.id, nombre))
+    if (r !== undefined) setEditando(false)
+  }
   return (
     <div className="pagina pagina-estrecha">
       <Encabezado titulo="Mi perfil" />
       <section className="bloque perfil">
-        <span className="avatar avatar-xl" aria-hidden="true">{usuario.nombre.charAt(0)}</span>
-        <div>
-          <h2>{usuario.nombre}</h2>
-          <p className="encabezado-desc">{usuario.correo}</p>
+        <EditarFotoPerfil usuario={usuario} />
+        <div className="perfil-datos">
+          {editando ? (
+            <form className="form" onSubmit={guardarNombre}>
+              {error && <Alerta tono="error">{error}</Alerta>}
+              <Campo etiqueta="Tu nombre">
+                {(id) => <input id={id} className="input" autoComplete="name" value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={120} required autoFocus />}
+              </Campo>
+              <div className="enlaces-fila">
+                <button className="btn btn-tinta" disabled={cargando}>Guardar</button>
+                <button
+                  type="button"
+                  className="btn btn-fantasma"
+                  onClick={() => {
+                    setEditando(false)
+                    setNombre(usuario.nombre)
+                    setError(null)
+                  }}
+                >
+                  Cancelar
+                </button>
+              </div>
+            </form>
+          ) : (
+            <>
+              <h2>{usuario.nombre}</h2>
+              <p className="encabezado-desc">{usuario.correo}</p>
+              <div className="enlaces-fila perfil-cambiar">
+                <button
+                  type="button"
+                  className="btn btn-fantasma btn-sm"
+                  onClick={() => {
+                    setNombre(usuario.nombre)
+                    setEditando(true)
+                  }}
+                >
+                  Cambiar nombre
+                </button>
+                <button type="button" className="btn btn-fantasma btn-sm" onClick={() => setCambiandoClave(true)}>
+                  Cambiar contraseña
+                </button>
+              </div>
+            </>
+          )}
         </div>
       </section>
       <section className="bloque">
         <dl className="dl">
-          <dt>Universidad</dt>
-          <dd>{db.instituciones.find((i) => i.id === usuario.institucionId)?.nombre ?? '—'}</dd>
-          <dt>Facultad o dependencia</dt>
-          <dd>{usuario.facultad}</dd>
+          {/* Invitados: solo "Invitado". De una universidad: su nombre (según el dominio) y la facultad */}
+          {usuario.institucionId === INSTITUCION_INVITADOS ? (
+            <>
+              <dt>Tipo de cuenta</dt>
+              <dd>Invitado</dd>
+            </>
+          ) : (
+            <>
+              <dt>Universidad</dt>
+              <dd>{db.instituciones.find((i) => i.id === usuario.institucionId)?.nombre ?? '—'}</dd>
+            </>
+          )}
+          {facultadDe(usuario) && (
+            <>
+              <dt>Facultad o dependencia</dt>
+              <dd>{facultadDe(usuario)}</dd>
+            </>
+          )}
           <dt>Rol</dt>
           <dd className="cap">{usuario.rol}</dd>
           <dt>Miembro desde</dt>
           <dd>{fmtFecha(usuario.creadoEn)}</dd>
-          <dt>Correo verificado</dt>
-          <dd>{usuario.verificado ? 'Sí' : 'No'}</dd>
           {esUsuario && (
             <>
               <dt>Saldo confirmado</dt>
@@ -594,11 +661,64 @@ export function Perfil({ usuario }: { usuario: Usuario }) {
         </p>
         <div className="enlaces-fila">
           <a href="#/privacidad">Leer el aviso de privacidad</a>
-          <a href={`#/recuperar?correo=${encodeURIComponent(usuario.correo)}`}>Cambiar contraseña</a>
         </div>
       </section>
       {esUsuario && <EliminarCuenta usuario={usuario} />}
+      {cambiandoClave && <ModalCambiarPassword usuario={usuario} onCerrar={() => setCambiandoClave(false)} />}
     </div>
+  )
+}
+
+// Cambiar la contraseña con la sesión abierta: la actual y la nueva (dos veces)
+function ModalCambiarPassword({ usuario, onCerrar }: { usuario: Usuario; onCerrar: () => void }) {
+  const [actual, setActual] = useState('')
+  const [nueva, setNueva] = useState('')
+  const [confirmacion, setConfirmacion] = useState('')
+  const [listo, setListo] = useState(false)
+  const { error, setError, cargando, ejecutar } = useAccion()
+
+  async function guardar(e: FormEvent) {
+    e.preventDefault()
+    if (nueva !== confirmacion) return setError('La contraseña nueva y su confirmación no coinciden.')
+    const r = await ejecutar(() => cambiarPassword(actual, nueva))
+    if (r !== undefined) setListo(true)
+  }
+
+  return (
+    <Modal abierto titulo="Cambiar contraseña" onCerrar={onCerrar}>
+      {listo ? (
+        <div className="form">
+          <Alerta tono="ok">Tu contraseña se cambió. Si tenías la cuenta abierta en otros equipos, allí tendrás que volver a ingresar.</Alerta>
+          <button type="button" className="btn btn-tinta btn-bloque" onClick={onCerrar}>
+            Listo
+          </button>
+        </div>
+      ) : (
+        <form className="form" onSubmit={guardar}>
+          {error && <Alerta tono="error">{error}</Alerta>}
+          <Campo etiqueta="Contraseña actual">
+            {(id) => <EntradaContrasena id={id} className="input" autoComplete="current-password" value={actual} onChange={(e) => setActual(e.target.value)} required autoFocus />}
+          </Campo>
+          <Campo etiqueta="Contraseña nueva" ayuda="Al menos 8 caracteres, con letras y números.">
+            {(id) => <EntradaContrasena id={id} className="input" autoComplete="new-password" value={nueva} onChange={(e) => setNueva(e.target.value)} minLength={8} required />}
+          </Campo>
+          <Campo etiqueta="Repite la contraseña nueva">
+            {(id) => <EntradaContrasena id={id} className="input" autoComplete="new-password" value={confirmacion} onChange={(e) => setConfirmacion(e.target.value)} minLength={8} required />}
+          </Campo>
+          <div className="enlaces-fila">
+            <button className="btn btn-tinta" disabled={cargando}>
+              Guardar contraseña
+            </button>
+            <button type="button" className="btn btn-fantasma" onClick={onCerrar}>
+              Cancelar
+            </button>
+          </div>
+          <p className="nota">
+            ¿No recuerdas tu contraseña actual? <a href={`#/recuperar?correo=${encodeURIComponent(usuario.correo)}`}>Te enviamos un código a tu correo</a>.
+          </p>
+        </form>
+      )}
+    </Modal>
   )
 }
 
@@ -668,7 +788,7 @@ export function AvisoPrivacidad() {
       <section className="bloque">
         <h2 className="h-bloque">Qué datos recogemos</h2>
         <ul>
-          <li><b>Cuenta:</b> nombre, correo institucional, universidad y facultad.</li>
+          <li><b>Cuenta:</b> nombre, correo, universidad y facultad (si eres de una universidad).</li>
           <li><b>Reciclajes:</b> punto, fecha, categoría, cantidad y una foto del residuo tomada en el momento.</li>
           <li><b>EcoPoints y canjes:</b> movimientos de puntos y recompensas canjeadas.</li>
         </ul>
@@ -686,7 +806,7 @@ export function AvisoPrivacidad() {
         <h2 className="h-bloque">Quién los ve</h2>
         <ul>
           <li><b>Tus fotos:</b> tú, el recolector asignado al punto y la administración.</li>
-          <li><b>El EcoRanking:</b> tu nombre, facultad y puntos, salvo que elijas aparecer como anónimo.</li>
+          <li><b>El EcoRanking:</b> tu nombre, foto de perfil, facultad y puntos, salvo que elijas aparecer como anónimo.</li>
           <li>Las contraseñas se guardan cifradas y nadie, ni la administración, puede verlas.</li>
         </ul>
       </section>

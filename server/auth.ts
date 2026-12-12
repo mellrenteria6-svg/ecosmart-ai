@@ -1,5 +1,3 @@
-// Autenticación contra PostgreSQL (RF01, RF02, RNF04, RNF13).
-// Contraseñas con bcrypt (pgcrypto), sesiones con token aleatorio guardado como hash.
 import { createHash, randomBytes, randomInt } from 'node:crypto'
 import type { PoolClient } from 'pg'
 import { avisarCartero } from './correo'
@@ -14,8 +12,7 @@ export class ErrorHttp extends Error {
 }
 
 const sha256 = (t: string) => createHash('sha256').update(t).digest('hex')
-// Los códigos de 6 dígitos (segundo factor y cambio de contraseña) se guardan junto al usuario
-// para que no choquen entre cuentas
+
 const esCodigo = (tipo: string) => tipo === 'segundo_factor' || tipo === 'restablecer'
 const claveToken = (valor: string, tipo: string, usuarioId?: string) => sha256(esCodigo(tipo) ? `${usuarioId}:${valor}` : valor)
 const codigoSeisDigitos = () => String(randomInt(100000, 1000000))
@@ -35,8 +32,8 @@ async function enTransaccion<T>(fn: (c: PoolClient) => Promise<T>): Promise<T> {
     await c.query('BEGIN')
     const r = await fn(c)
     await c.query('COMMIT')
-    avisarCartero() // si la operación dejó correos (verificación, código, recuperación), salen ya
-    return r
+    avisarCartero() 
+        return r
   } catch (e) {
     await c.query('ROLLBACK')
     throw e
@@ -54,7 +51,6 @@ async function auditar(c: PoolClient, actorId: string | null, accion: string, en
 }
 
 async function crearToken(c: PoolClient, usuarioId: string, tipo: string, minutos: number, valor = tokenAleatorio()) {
-  // Un token nuevo invalida los anteriores del mismo tipo
   await c.query('UPDATE token SET usado = true WHERE usuario_id = $1 AND tipo = $2 AND NOT usado', [usuarioId, tipo])
   await c.query(`INSERT INTO token (token, usuario_id, tipo, vence_en) VALUES ($1, $2, $3, now() + make_interval(mins => $4))`, [claveToken(valor, tipo, usuarioId), usuarioId, tipo, minutos])
   return valor
@@ -87,7 +83,6 @@ async function abrirSesion(c: PoolClient, usuarioId: string): Promise<SesionClie
   return { usuarioId, sesionVersion: rows[0].sesion_version, creadaEn: new Date(rows[0].creada_en).getTime(), token }
 }
 
-/** Usuario dueño del token, si la sesión sigue vigente y no fue revocada. */
 export async function usuarioDeToken(token: string | undefined): Promise<string | null> {
   if (!token) return null
   const { rows } = await pool.query(
@@ -98,65 +93,44 @@ export async function usuarioDeToken(token: string | undefined): Promise<string 
   return rows[0]?.id ?? null
 }
 
-// Registro sin código ni enlace de verificación: la cuenta queda lista y se entra de inmediato.
-// Los correos internos (@eco.smart.com y sus variantes por rol) solo se registran si la
-// administración ya los creó: la persona pone aquí su nombre y su propia contraseña.
 export function registrar(d: { nombre: string; correo: string; facultad: string; password: string; consentimiento: boolean }) {
   return enTransaccion(async (c) => {
     const correoN = String(d.correo ?? '').trim().toLowerCase()
     const nombre = String(d.nombre ?? '').trim()
     if (!nombre) throw new ErrorHttp(400, 'Ingresa tu nombre.')
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correoN)) throw new ErrorHttp(400, 'Escribe un correo válido, por ejemplo nombre@gmail.com.')
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correoN)) throw new ErrorHttp(400, 'Escribe un correo válido.')
     if (!d.consentimiento) throw new ErrorHttp(400, 'Debes aceptar el aviso de privacidad para continuar.')
     validarPassword(d.password)
     const { rows: previa } = await c.query('SELECT id, verificado FROM usuario WHERE correo = $1', [correoN])
-    const interno = (await c.query('SELECT es_correo_interno($1) AS si', [correoN])).rows[0].si as boolean
-    let id: string
-    if (interno) {
-      if (!previa[0]) throw new ErrorHttp(400, 'Ese correo aún no existe: pídele a la administración que lo cree.')
-      if (previa[0].verificado) throw new ErrorHttp(409, 'Esta cuenta ya está registrada. Inicia sesión o recupera tu contraseña.')
-      id = previa[0].id
-      await c.query(
-        `UPDATE usuario SET nombre = $2, facultad = COALESCE(NULLIF($3, ''), facultad), password_hash = crypt($4, gen_salt('bf')),
-                verificado = true, consentimiento_privacidad = true, intentos_fallidos = 0, bloqueo_temporal_hasta = NULL WHERE id = $1`,
-        [id, nombre, String(d.facultad ?? '').trim(), d.password],
+    if (!previa[0]) {
+      const { rows: [tipo] } = await c.query(
+        `SELECT institucion_por_correo($1) IS NOT NULL OR EXISTS (SELECT 1 FROM dominio_interno WHERE dominio = split_part($1, '@', 2)) AS reservado,
+                EXISTS (SELECT 1 FROM institucion WHERE id = 'inst-invitados' AND activa) AS invitados`,
+        [correoN],
       )
-      await auditar(c, id, 'Activar cuenta interna', id, correoN)
-    } else {
-      if (previa[0]) throw new ErrorHttp(409, 'Ya existe una cuenta con este correo. Inicia sesión o recupera tu contraseña.')
-      // La universidad del dominio o, si no hay, "Invitados" (si la administración la tiene activa)
-      const { rows: inst } = await c.query('SELECT institucion_para_registro($1) AS id', [correoN])
-      if (!inst[0].id) throw new ErrorHttp(400, 'Usa el correo de una universidad participante. Si tu universidad no aparece, pide al administrador que la agregue.')
+      if (tipo.reservado || !tipo.invitados) throw new ErrorHttp(400, 'Este correo aún no está habilitado en EcoSmart AI.')
       const { rows } = await c.query(
-        `INSERT INTO usuario (campus_id, nombre, correo, facultad, password_hash, verificado, consentimiento_privacidad, institucion_id)
-         VALUES (1, $1, $2, $3, crypt($4, gen_salt('bf')), true, true, $5) RETURNING id`,
-        [nombre, correoN, d.facultad, d.password, inst[0].id],
+        `INSERT INTO usuario (campus_id, nombre, correo, facultad, rol, password_hash, verificado, consentimiento_privacidad, institucion_id)
+         VALUES (1, $1, $2, '', 'usuario', crypt($3, gen_salt('bf')), true, true, 'inst-invitados') RETURNING id`,
+        [nombre, correoN, d.password],
       )
-      id = rows[0].id
-      await auditar(c, id, 'Registrar cuenta', id, correoN)
+      const nuevo = rows[0].id as string
+      await auditar(c, nuevo, 'Registro de invitado', nuevo, correoN)
+      return { usuario: { id: nuevo, nombre, correo: correoN }, sesion: await abrirSesion(c, nuevo) }
     }
+    if (previa[0].verificado) throw new ErrorHttp(409, 'Esta cuenta ya está registrada. Inicia sesión o recupera tu contraseña.')
+    const id = previa[0].id as string
+    await c.query(
+      `UPDATE usuario SET nombre = $2, password_hash = crypt($3, gen_salt('bf')),
+              facultad = CASE WHEN $4 <> '' AND institucion_id <> 'inst-invitados' THEN $4 ELSE facultad END,
+              verificado = true, consentimiento_privacidad = true, intentos_fallidos = 0, bloqueo_temporal_hasta = NULL WHERE id = $1`,
+      [id, nombre, d.password, String(d.facultad ?? '').trim().slice(0, 120)],
+    )
+    await auditar(c, id, 'Activar cuenta', id, correoN)
     return { usuario: { id, nombre, correo: correoN }, sesion: await abrirSesion(c, id) }
   })
 }
 
-// Ya no se verifica el correo al registrarse (las cuentas quedan listas al crearlas). Se conserva
-// la ruta para enlaces antiguos, pero no envía nada: así no puede "verificarse" una cuenta interna
-// pendiente que aún no tiene contraseña.
-export async function reenviarVerificacion(_correo: string) {
-  void _correo
-  return {}
-}
-
-export function verificarCorreo(token: string) {
-  return enTransaccion(async (c) => {
-    const id = await consumirToken(c, String(token ?? ''), 'verificacion')
-    const { rows } = await c.query('UPDATE usuario SET verificado = true WHERE id = $1 RETURNING id, nombre, correo', [id])
-    await auditar(c, id, 'Verificar correo', id, rows[0].correo)
-    return { usuario: rows[0] }
-  })
-}
-
-/** Olvida los equipos de confianza de estas cuentas (cambio de contraseña, de rol o bloqueo). */
 export async function olvidarEquipos(c: PoolClient, usuarioIds: string[]) {
   if (usuarioIds.length) await c.query('DELETE FROM equipo_confianza WHERE usuario_id = ANY($1::uuid[])', [usuarioIds])
 }
@@ -172,9 +146,9 @@ export function iniciarSesion(correoIn: string, password: string) {
     )
     const u = rows[0]
     if (!u) throw new ErrorHttp(401, 'Correo o contraseña incorrectos.')
-    // Cuenta interna creada por la administración que la persona aún no registró
-    if (!u.verificado && (await c.query('SELECT es_correo_interno($1) AS si', [u.correo])).rows[0].si) {
-      throw new ErrorHttp(403, 'Esta cuenta aún no está registrada: entra a "Regístrate" con este correo y crea tu contraseña.')
+    // Correo creado por la administración que la persona aún no registró
+    if (!u.verificado) {
+      throw new ErrorHttp(403, 'Esta cuenta aún no está registrada: entra a "Crear cuenta" con este correo y elige tu contraseña.')
     }
     if (u.temporal) throw new ErrorHttp(423, `Cuenta bloqueada temporalmente por intentos fallidos. Intenta en ${u.minutos} min.`)
     if (!u.clave_ok) {
@@ -189,7 +163,7 @@ export function iniciarSesion(correoIn: string, password: string) {
     }
     if (u.bloqueado) throw new ErrorHttp(403, 'Tu cuenta está bloqueada. Comunícate con el administrador.')
     // Sin códigos al entrar: el único código es el de cambiar la contraseña (decisión del equipo)
-    await c.query('UPDATE usuario SET intentos_fallidos = 0, bloqueo_temporal_hasta = NULL, verificado = true WHERE id = $1', [u.id])
+    await c.query('UPDATE usuario SET intentos_fallidos = 0, bloqueo_temporal_hasta = NULL WHERE id = $1', [u.id])
     return { tipo: 'ok', sesion: await abrirSesion(c, u.id) }
   }).then((r) => {
     // El conteo de intentos se guarda aunque el inicio de sesión falle
@@ -232,6 +206,23 @@ export function restablecerPassword(correoIn: string, codigo: string, password: 
     await olvidarEquipos(c, [id]) // con la contraseña nueva, cada equipo vuelve a pedir el código
     await auditar(c, id, 'Restablecer contraseña', id, 'Sesiones y equipos de confianza revocados')
     return {}
+  })
+}
+
+/** Desde el perfil, con la sesión abierta: pide la contraseña actual y deja la nueva.
+ *  Las demás sesiones se cierran; este equipo sigue dentro con una sesión nueva. */
+export function cambiarPassword(usuarioId: string, actual: unknown, nueva: unknown) {
+  const passwordNueva = String(nueva ?? '')
+  validarPassword(passwordNueva)
+  return enTransaccion(async (c) => {
+    const { rows } = await c.query('SELECT password_hash = crypt($2, password_hash) AS ok FROM usuario WHERE id = $1', [usuarioId, String(actual ?? '')])
+    if (!rows[0]?.ok) throw new ErrorHttp(400, 'La contraseña actual no es correcta.')
+    if (String(actual) === passwordNueva) throw new ErrorHttp(400, 'La contraseña nueva debe ser distinta de la actual.')
+    await c.query("UPDATE usuario SET password_hash = crypt($2, gen_salt('bf')), sesion_version = sesion_version + 1 WHERE id = $1", [usuarioId, passwordNueva])
+    await c.query('DELETE FROM sesion WHERE usuario_id = $1', [usuarioId])
+    await olvidarEquipos(c, [usuarioId])
+    await auditar(c, usuarioId, 'Cambiar contraseña', usuarioId, 'Desde el perfil; otras sesiones cerradas')
+    return { sesion: await abrirSesion(c, usuarioId) }
   })
 }
 
@@ -297,7 +288,7 @@ export function guardarDominiosInternos(adminId: string, datos: unknown) {
   })
 }
 
-/** Reserva una cuenta con el dominio interno del rol. La persona la activa en "Regístrate" con su propia contraseña. */
+/** Reserva el correo (el del rol, o el correo completo de un estudiante). La persona lo activa en "Crear cuenta" con su propia contraseña. */
 export function crearCuentaInterna(adminId: string, datos: unknown) {
   return enTransaccion(async (c) => {
     await exigirAdmin(c, adminId)
@@ -307,19 +298,34 @@ export function crearCuentaInterna(adminId: string, datos: unknown) {
     const rol = String(d.rol ?? '') as RolInterno
     const facultad = String(d.facultad ?? '').trim().slice(0, 120)
     if (nombre.length > 120) throw new ErrorHttp(400, 'El nombre es demasiado largo.')
-    if (!/^[a-z0-9]([a-z0-9._-]{0,38}[a-z0-9])?$/.test(usuario)) throw new ErrorHttp(400, 'El usuario solo puede tener letras, números, punto, guion o guion bajo (sin espacios ni tildes), por ejemplo: juan.perez')
     if (!ROLES.includes(rol)) throw new ErrorHttp(400, 'Elige un rol válido.')
-    const { rows: dom } = await c.query('SELECT dominio::text AS dominio FROM dominio_interno WHERE rol = $1', [rol])
-    if (!dom[0]) throw new ErrorHttp(400, 'Ese rol no tiene dominio interno configurado.')
-    const correo = `${usuario}@${dom[0].dominio}`
+    let correo: string
+    let institucionId: string
+    if (rol === 'usuario' && usuario.includes('@')) {
+      // Estudiante con su correo completo: la universidad sale del dominio; si no es de una, queda en Invitados
+      if (!/^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(usuario)) throw new ErrorHttp(400, 'Escribe un correo válido, por ejemplo juan.perez@espol.edu.ec')
+      const dominio = usuario.split('@')[1]
+      if ((await c.query('SELECT 1 FROM dominio_interno WHERE dominio = $1 AND rol <> $2', [dominio, rol])).rowCount) {
+        throw new ErrorHttp(400, 'Ese dominio es de las cuentas de otro rol (recolector, aliado o administrador).')
+      }
+      correo = usuario
+      institucionId = (await c.query('SELECT institucion_por_correo($1) AS id', [correo])).rows[0].id ?? 'inst-invitados'
+    } else {
+      if (!/^[a-z0-9]([a-z0-9._-]{0,38}[a-z0-9])?$/.test(usuario)) throw new ErrorHttp(400, 'El usuario solo puede tener letras, números, punto, guion o guion bajo (sin espacios ni tildes), por ejemplo: juan.perez')
+      const { rows: dom } = await c.query('SELECT dominio::text AS dominio FROM dominio_interno WHERE rol = $1', [rol])
+      if (!dom[0]) throw new ErrorHttp(400, 'Ese rol no tiene dominio interno configurado.')
+      correo = `${usuario}@${dom[0].dominio}`
+      institucionId = rol === 'usuario'
+        ? ((await c.query('SELECT institucion_por_correo($1) AS id', [correo])).rows[0].id ?? 'inst-invitados')
+        : String(d.institucionId ?? '') || 'inst-invitados'
+    }
     if ((await c.query('SELECT 1 FROM usuario WHERE correo = $1', [correo])).rowCount) throw new ErrorHttp(409, `Ya existe la cuenta ${correo}.`)
-    const institucionId = String(d.institucionId ?? '') || 'inst-invitados'
     if (!(await c.query('SELECT 1 FROM institucion WHERE id = $1', [institucionId])).rowCount) throw new ErrorHttp(400, 'Universidad no encontrada.')
     // Sin contraseña conocida: queda pendiente hasta que la persona se registre con este correo
     const { rows } = await c.query(
       `INSERT INTO usuario (campus_id, nombre, correo, facultad, rol, password_hash, verificado, consentimiento_privacidad, institucion_id)
        VALUES (1, $1, $2, $3, $4, crypt($5, gen_salt('bf')), false, false, $6) RETURNING id`,
-      [nombre || usuario, correo, facultad || 'EcoSmart AI', rol, tokenAleatorio(24), institucionId],
+      [nombre || correo.split('@')[0], correo, institucionId === 'inst-invitados' ? '' : facultad, rol, tokenAleatorio(24), institucionId],
     )
     await auditar(c, adminId, 'Crear cuenta interna', rows[0].id, `${correo} (${rol}), pendiente de registro`)
     return { correo, usuarioId: rows[0].id as string }

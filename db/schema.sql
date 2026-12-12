@@ -1,19 +1,10 @@
--- =============================================================================
--- EcoSmart AI — Esquema de base de datos PostgreSQL (Fase 1)
--- Basado en la Especificación de requisitos v1.0.
--- Versión recomendada: PostgreSQL 18 (probado en 18.6). Compatible con 15 o superior.
---
--- Ejecutar:  psql -U postgres -d ecosmart -f db/schema.sql
--- Luego:     psql -U postgres -d ecosmart -f db/seed.sql
--- =============================================================================
 
--- Los archivos están en UTF-8 (tildes y ñ); evita errores con la consola de Windows
 SET client_encoding = 'UTF8';
 
 BEGIN;
 
-CREATE EXTENSION IF NOT EXISTS pgcrypto; -- gen_random_uuid(), crypt()
-CREATE EXTENSION IF NOT EXISTS citext;   -- correos sin distinguir mayúsculas
+CREATE EXTENSION IF NOT EXISTS pgcrypto; 
+CREATE EXTENSION IF NOT EXISTS citext;  
 
 -- -----------------------------------------------------------------------------
 -- Tipos enumerados

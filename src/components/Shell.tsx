@@ -6,8 +6,8 @@ import type { Rol, Usuario } from '../data/types'
 import { ETIQUETA_ROL } from '../lib/formato'
 import { navegar, useRuta } from '../lib/router'
 import { useCorreoReal } from '../lib/correo-real'
+import { Avatar } from './FotoPerfil'
 
-// "mas": va dentro del botón "Más" en escritorio para que el menú quepa; en el celular se ven todas
 const MENU: Record<Rol, { href: string; texto: string; mas?: boolean }[]> = {
   usuario: [
     { href: '#/app', texto: 'Inicio' },
@@ -43,7 +43,6 @@ const MENU: Record<Rol, { href: string; texto: string; mas?: boolean }[]> = {
   ],
 }
 
-/** Logo. Dentro de la aplicación lleva al inicio de cada rol, no a la portada pública. */
 export function Marca({ href = '#/' }: { href?: string }) {
   return (
     <a className="brand" href={href}>
@@ -159,7 +158,7 @@ export function Shell({ usuario, children }: { usuario: Usuario; children: React
                 </div>
               </div>
             )}
-            {/* En pantallas angostas "Salir" vive dentro del menú para que el encabezado quepa */}
+            {}
             <button type="button" className="salir-movil" onClick={salir}>
               Salir
             </button>
@@ -176,9 +175,7 @@ export function Shell({ usuario, children }: { usuario: Usuario; children: React
               </a>
             )}
             <a href={usuario.rol === 'usuario' ? '#/app/perfil' : '#/perfil'} className="usuario-chip" title="Mi perfil">
-              <span className="avatar" aria-hidden="true">
-                {usuario.nombre.charAt(0)}
-              </span>
+              <Avatar usuario={usuario} />
               <span className="usuario-chip-texto">
                 <span>{usuario.nombre.split(' ')[0]}</span>
                 <small>{ETIQUETA_ROL[usuario.rol]}</small>
@@ -202,7 +199,6 @@ export function Shell({ usuario, children }: { usuario: Usuario; children: React
         {children}
       </main>
       <footer className="shell-footer">
-        <span>EcoSmart AI · Prototipo Fase 1</span>
         <span className="shell-footer-links">
           <a href="#/privacidad">Aviso de privacidad</a>
           {!correoReal && <a href="#/correo">Bandeja de correo simulada</a>}

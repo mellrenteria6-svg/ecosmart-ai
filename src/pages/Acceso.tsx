@@ -1,26 +1,28 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import type { Rol } from '../data/types'
 import {
-  MODO_SERVIDOR,
   INSTITUCION_INVITADOS,
   institucionPorCorreo,
+  MODO_SERVIDOR,
   iniciarSesion,
   registrar,
   restablecerPassword,
   solicitarRestablecimiento,
   useStore,
-  verificarCorreo,
 } from '../data/store'
 import { Marca } from '../components/Shell'
-import { Alerta, Campo, EntradaContrasena, useAccion } from '../components/ui'
+import { Alerta, Campo, EnlaceVolver, EntradaContrasena, useAccion } from '../components/ui'
 import { hace } from '../lib/formato'
+import { FACULTADES } from '../data/analitica'
 import { navegar, useRuta } from '../lib/router'
 import { useAvisoCorreo, useCorreoReal } from '../lib/correo-real'
 
-const FACULTADES = ['Ingeniería', 'Ciencias Económicas', 'Ciencias de la Salud', 'Arquitectura y Diseño', 'Ciencias Sociales', 'Educación', 'Personal administrativo']
 
 function MarcoAcceso({ titulo, subtitulo, children }: { titulo: ReactNode; subtitulo?: ReactNode; children: ReactNode }) {
+  const { db, sesion } = useStore()
+  const yo = sesion ? db.usuarios.find((u) => u.id === sesion.usuarioId) : undefined
+  const volver = yo ? { href: yo.rol === 'usuario' ? '#/app/perfil' : '#/perfil', texto: '← Volver' } : { href: '#/', texto: '← Volver' }
   return (
     <div className="acceso">
       <aside className="acceso-lado">
@@ -40,7 +42,7 @@ function MarcoAcceso({ titulo, subtitulo, children }: { titulo: ReactNode; subti
       </aside>
       <main className="acceso-main">
         <div className="acceso-caja">
-          <a className="enlace-volver" href="#/">← Volver al inicio</a>
+          <EnlaceVolver porDefecto={volver.href}>{volver.texto}</EnlaceVolver>
           <h1>{titulo}</h1>
           {subtitulo && <p className="acceso-sub">{subtitulo}</p>}
           {children}
@@ -74,7 +76,7 @@ export function Ingresar() {
       <form onSubmit={enviar} className="form">
         {error && <Alerta tono="error">{error}</Alerta>}
         <Campo etiqueta="Correo">
-          {(id) => <input id={id} className="input" type="email" autoComplete="email" value={correo} onChange={(e) => setCorreo(e.target.value)} required />}
+          {(id) => <input id={id} className="input" type="email" name="username" autoComplete="username" value={correo} onChange={(e) => setCorreo(e.target.value)} required />}
         </Campo>
         <Campo etiqueta="Contraseña">
           {(id) => <EntradaContrasena id={id} className="input" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />}
@@ -93,62 +95,39 @@ export function Ingresar() {
 
 export function Registro() {
   const { db } = useStore()
-  const [f, setF] = useState({ nombre: '', correo: '', facultad: FACULTADES[0], password: '', consentimiento: false })
+  const [f, setF] = useState({ nombre: '', correo: '', facultad: '', password: '', consentimiento: false })
   const { error, cargando, ejecutar } = useAccion()
-  const activas = db.instituciones.filter((i) => i.activa && i.dominios.length > 0)
-  const invitados = db.instituciones.some((i) => i.id === INSTITUCION_INVITADOS && i.activa)
-  const siglas = activas.filter((i) => i.id !== 'inst-demo').map((i) => i.siglas)
-  const listaUniversidades = siglas.length > 1 ? `${siglas.slice(0, -1).join(', ')} o ${siglas.at(-1)}` : siglas.join('')
-  const detectada = f.correo.includes('@') ? institucionPorCorreo(db, f.correo) : undefined
-  const dominioEscrito = f.correo.split('@')[1] ?? ''
+  const universidad = institucionPorCorreo(db, f.correo)
+  const conFacultad = !!universidad && universidad.id !== INSTITUCION_INVITADOS
 
   async function enviar(e: FormEvent) {
     e.preventDefault()
-    const u = await ejecutar(() => registrar(f))
+    const u = await ejecutar(() => registrar({ ...f, facultad: conFacultad ? f.facultad : '' }))
     if (u) navegar(INICIO_POR_ROL[u.rol])
   }
 
   return (
-    <MarcoAcceso
-      titulo={<>Crea tu cuenta <em>verde</em>.</>}
-      subtitulo={
-        invitados
-          ? 'Regístrate y empieza a sumar EcoPoints por reciclar.'
-          : `Usa el correo de tu universidad: ${listaUniversidades}.`
-      }
-    >
+    <MarcoAcceso titulo={<>Crea tu cuenta <em>verde</em>.</>} subtitulo="Regístrate con tu correo y empieza a sumar EcoPoints por reciclar.">
       <form onSubmit={enviar} className="form">
         {error && <Alerta tono="error">{error}</Alerta>}
         <Campo etiqueta="Nombre completo">
           {(id) => <input id={id} className="input" autoComplete="name" value={f.nombre} onChange={(e) => setF({ ...f, nombre: e.target.value })} required />}
         </Campo>
-        <Campo
-          etiqueta={invitados ? 'Correo' : 'Correo institucional'}
-          ayuda={
-            detectada ? (
-              <span className="txt-ok">✓ {detectada.nombre}</span>
-            ) : dominioEscrito.includes('.') && invitados ? (
-              <span className="txt-ok">✓ Puedes registrarte con este correo.</span>
-            ) : dominioEscrito.includes('.') ? (
-              <span className="txt-warn">@{dominioEscrito} no pertenece a una universidad participante.</span>
-            ) : invitados ? (
-              <>Usa un correo que puedas abrir: lo necesitarás si algún día cambias tu contraseña.</>
-            ) : (
-              <>Dominios aceptados: {activas.flatMap((i) => i.dominios.map((x) => '@' + x)).join(', ')}</>
-            )
-          }
-        >
+        <Campo etiqueta="Correo">
           {(id, d) => <input id={id} aria-describedby={d} className="input" type="email" autoComplete="email" value={f.correo} onChange={(e) => setF({ ...f, correo: e.target.value })} required />}
         </Campo>
-        <Campo etiqueta="Facultad o dependencia">
-          {(id) => (
-            <select id={id} className="input" value={f.facultad} onChange={(e) => setF({ ...f, facultad: e.target.value })}>
-              {FACULTADES.map((x) => (
-                <option key={x}>{x}</option>
-              ))}
-            </select>
-          )}
-        </Campo>
+        {conFacultad && (
+          <Campo etiqueta="Facultad" ayuda={`Tu correo es de ${universidad.nombre}.`}>
+            {(id, d) => (
+              <select id={id} aria-describedby={d} className="input" value={f.facultad} onChange={(e) => setF({ ...f, facultad: e.target.value })} required>
+                <option value="" disabled>Elige tu facultad</option>
+                {FACULTADES.map((x) => (
+                  <option key={x}>{x}</option>
+                ))}
+              </select>
+            )}
+          </Campo>
+        )}
         <Campo etiqueta="Contraseña" ayuda="Mínimo 8 caracteres, con letras y números.">
           {(id, d) => <EntradaContrasena id={id} aria-describedby={d} className="input" autoComplete="new-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} required />}
         </Campo>
@@ -163,28 +142,6 @@ export function Registro() {
           ¿Ya tienes cuenta? <a href="#/ingresar">Ingresa</a>
         </p>
       </form>
-    </MarcoAcceso>
-  )
-}
-
-export function Verificar() {
-  const ruta = useRuta()
-  const token = ruta.query.get('token') ?? ''
-  const [estado, setEstado] = useState<{ ok: boolean; texto: string } | null>(null)
-  const hecho = useRef(false)
-  useEffect(() => {
-    if (hecho.current) return
-    hecho.current = true
-    verificarCorreo(token)
-      .then((u) => setEstado({ ok: true, texto: `Listo, ${u.nombre}. Tu correo quedó verificado.` }))
-      .catch((e) => setEstado({ ok: false, texto: e instanceof Error ? e.message : 'No se pudo verificar.' }))
-  }, [token])
-  return (
-    <MarcoAcceso titulo={estado?.ok ? <>Cuenta <em>verificada</em></> : 'Verificación de correo'}>
-      {estado && <Alerta tono={estado.ok ? 'ok' : 'error'}>{estado.texto}</Alerta>}
-      <div className="form">
-        <a className="btn btn-tinta btn-bloque" href="#/ingresar">Ir a ingresar</a>
-      </div>
     </MarcoAcceso>
   )
 }

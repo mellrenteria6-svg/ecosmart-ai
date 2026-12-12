@@ -1,6 +1,3 @@
-// Procesamiento de imágenes en el navegador: reducción, calidad básica (RF08),
-// huella perceptual para detectar duplicados (RN05) y clasificador simulado (RF09).
-
 import type { CategoriaResiduo } from '../data/types'
 
 export interface FotoProcesada {

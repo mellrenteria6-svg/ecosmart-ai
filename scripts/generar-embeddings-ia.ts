@@ -1,4 +1,3 @@
-
 import { AutoTokenizer, CLIPTextModelWithProjection, env } from '@huggingface/transformers'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
@@ -19,8 +18,6 @@ export const DESCRIPCIONES: Record<string, string[]> = {
   'cat-pilas': ['a photo of AA batteries', 'a photo of AAA batteries', 'a photo of a battery', 'a photo of used alkaline batteries', 'a photo of a pile of old batteries', 'a photo of a cylindrical battery', 'a photo of a 9 volt battery', 'a photo of a cell phone battery', 'a photo of a button cell battery'],
 }
 
-// Cosas que NO se reciclan. Si la foto se parece más a una de estas que a cualquier material, se
-// rechaza. No se incluyen bolsas plásticas, servilletas ni espuma: el equipo las trata como dudosas.
 export const NEGATIVAS = [
   'a photo of a person', 'a selfie of a person', 'a photo of a face', 'a photo of a smiling man', 'a photo of a woman', 'a group of friends',
   'a photo of a hand', 'a photo of fingers', 'a photo of a foot', 'a photo of a dog', 'a photo of a cat', 'a photo of a plant', 'a photo of a tree',

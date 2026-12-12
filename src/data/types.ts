@@ -1,10 +1,5 @@
-// Modelo de datos de EcoSmart AI (Fase 1).
-// Los nombres siguen las entidades del documento de requisitos v1.0.
-
 export type Rol = 'usuario' | 'recolector' | 'admin' | 'aliado'
 
-// Universidades participantes. Cada una puede tener varios dominios de correo
-// (por ejemplo uno para estudiantes y otro para personal).
 export interface Institucion {
   id: string
   nombre: string
@@ -25,12 +20,12 @@ export interface Usuario {
   bloqueado: boolean
   intentosFallidos: number
   bloqueoTemporalHasta?: number
-  sesionVersion: number // incrementar revoca sesiones (RF02, RF25, RNF13)
+  sesionVersion: number 
   creadoEn: number
   consentimientoPrivacidad: boolean
-  rankingAnonimo?: boolean // RF07: ocultar identidad pública en el EcoRanking
-  eliminadoEn?: number // RNF05: cuenta eliminada por su titular (datos anonimizados)
-}
+  rankingAnonimo?: boolean 
+  eliminadoEn?: number 
+  fotoPerfil?: string }
 
 export type EstadoPunto = 'activo' | 'inactivo' | 'mantenimiento'
 
@@ -39,24 +34,24 @@ export interface PuntoReciclaje {
   nombre: string
   ubicacion: string
   codigoQr: string
-  categorias: string[] // ids de CATEGORIA_RESIDUO
+  categorias: string[] 
   estado: EstadoPunto
   visible: boolean
-  mapa: { x: number; y: number } // posición en el mapa esquemático (0-100)
+  mapa: { x: number; y: number } 
 }
 
 export interface CategoriaResiduo {
   id: string
   nombre: string
-  descripcion?: string // qué entra en la categoría
+  descripcion?: string 
   unidad: string
   puntosPorUnidad: number
   minimo: number
   maximo: number
   version: number
   color: string
-  activa: boolean // RF09: una categoría usada no se borra, se desactiva
-  // Factores de impacto ambiental por unidad (RF22)
+  activa: boolean
+ 
   impacto: { co2Kg: number; aguaL: number; energiaKwh: number }
 }
 
@@ -79,7 +74,6 @@ export interface Reciclaje {
   cantidadReportada: number
   cantidadFinal?: number
   motivoCantidad?: string
-  // Tarifa congelada al crear el registro (RN04)
   unidad: string
   puntosPorUnidad: number
   categoriaVersion: number
@@ -87,7 +81,7 @@ export interface Reciclaje {
   estado: EstadoReciclaje
   motivoRevision?: string
   motivoRechazo?: string
-  foto: string // data URL reducida (almacenamiento privado simulado)
+  foto: string 
   fotoHash: string
   creadoEn: number
   validadoEn?: number
@@ -101,7 +95,7 @@ export interface MovimientoPuntos {
   id: string
   usuarioId: string
   tipo: TipoMovimiento
-  puntos: number // positivo suma, negativo resta
+  puntos: number 
   referenciaId: string
   descripcion: string
   creadoEn: number
@@ -111,8 +105,8 @@ export interface AsignacionRecolector {
   id: string
   recolectorId: string
   puntoId: string
-  desde: string // YYYY-MM-DD
-  hasta: string // YYYY-MM-DD
+  desde: string 
+  hasta: string 
   horario: string
   activa: boolean
 }
@@ -138,13 +132,12 @@ export interface Recompensa {
   responsable: string
   activa: boolean
   emoji: string
-  procedencia: string // RF10: de dónde proviene la recompensa
+  procedencia: string 
   tipo: TipoRecompensa
-  aliadoId?: string // Fase 2: aliado responsable de la entrega
+  aliadoId?: string 
   sorteoRealizado?: boolean
 }
 
-// Recompensas no comerciales (sección 3.3 del avance)
 export type TipoRecompensa = 'beneficio' | 'sorteo' | 'donacion'
 
 export type EstadoCanje = 'pendiente' | 'entregado' | 'vencido' | 'cancelado'
@@ -162,10 +155,9 @@ export interface Canje {
   entregadoEn?: number
   entregadoPor?: string
   devuelto: boolean
-  ganador?: boolean // sorteos
+  ganador?: boolean 
 }
 
-// RF26 – Alertas antifraude
 export type EstadoAlerta = 'abierta' | 'resuelta' | 'descartada'
 
 export interface AlertaFraude {
@@ -219,10 +211,10 @@ export interface Token {
 }
 
 export interface Configuracion {
-  dominioInstitucional?: string // obsoleto: reemplazado por Db.instituciones
+  dominioInstitucional?: string 
   topeDiario: number
-  umbralConfianza: number // 0-1
-  revisionDesdeCantidad?: number // más unidades que esto → revisión individual comparando con la foto
+  umbralConfianza: number 
+  revisionDesdeCantidad?: number 
   horasVencimientoCanje: number
   diasRetencionFotos: number
   modeloVersion: string
@@ -233,11 +225,9 @@ export interface Sesion {
   usuarioId: string
   sesionVersion: number
   creadaEn: number
-  token?: string // modo servidor: token de sesión emitido por la API
+  token?: string 
 }
 
-// Rankings calculados en el servidor (modo base de datos): el navegador recibe solo los
-// primeros puestos y su propia fila, no los movimientos de todas las cuentas (RNF02, RNF09).
 export interface FilaRankingDatos {
   usuarioId: string
   puntos: number
@@ -275,9 +265,9 @@ export interface Db {
   correos: CorreoSimulado[]
   tokens: Token[]
   alertas: AlertaFraude[]
+  dominiosInternos?: Record<Rol, string> 
 }
 
-// Cola local para modo sin conexión (RF30)
 export type EstadoCola = 'en_cola' | 'sincronizando' | 'requiere_accion'
 
 export interface ElementoCola {

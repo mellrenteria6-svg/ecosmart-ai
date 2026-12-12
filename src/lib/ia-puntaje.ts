@@ -5,23 +5,17 @@ export const VERSION_MODELO = 'clip-vit-b32-q8-sonda-1.2'
 export const ESCALA_CLIP = 100 
 export const CLASE_NINGUNO = 'ninguno'
 
-/**
- * Descripciones guardadas una por una (versión 1.2): las de cada material y las de cosas que no se
- * reciclan (personas, manos, celulares, comida, paisajes…). Si la foto se parece más a alguna cosa no
- * reciclable que a cualquier material, se rechaza como "no es un objeto reciclable".
- */
+
 export interface Textos {
   frases: Record<string, number[][]>
   negativas: number[][]
 }
-/** Cuánto más debe parecerse a algo no reciclable para rechazar (0 = basta con parecerse más). */
 export const MARGEN_RECHAZO = 0
 
 export interface Puntaje {
   reales: { categoriaId: string; confianza: number }[]
   ninguno: number
   noReconocido: boolean
-  /** Mayor parecido con un material y con una cosa no reciclable (solo con textos 1.2). */
   parecido?: { reciclable: number; noReciclable: number }
 }
 
@@ -58,7 +52,6 @@ export function puntuar(embedding: ArrayLike<number>, clases: Record<string, num
     noReconocido = noReciclable > reciclable + MARGEN_RECHAZO
   }
   const ls = sonda ? logitsSonda(sonda, embedding) : null
-  // Si la sonda aprendió de fotos que no son residuos (carpeta "ninguno"), también puede rechazar
   const kNinguno = sonda ? sonda.clases.indexOf(CLASE_NINGUNO) : -1
   if (ls && kNinguno >= 0 && ls[kNinguno] === Math.max(...ls)) noReconocido = true
   const extra = (id: string) => {

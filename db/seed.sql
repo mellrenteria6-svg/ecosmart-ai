@@ -7,7 +7,7 @@ INSERT INTO campus (id, nombre, dominio_institucional) VALUES
   (1, 'Campus principal', 'universidad.edu.ec');
 
 INSERT INTO configuracion (campus_id, modelo_version, factor_impacto_version) VALUES
-  (1, 'clip-vit-b32-q8-zs-1.0', 'FI-2026.1');
+  (1, 'clip-vit-b32-q8-sonda-1.2', 'FI-2026.1');
 
 INSERT INTO usuario (id, campus_id, nombre, correo, facultad, rol, password_hash, verificado, consentimiento_privacidad) VALUES
   ('00000000-0000-0000-0000-000000000001', 1, 'Valeria Gómez',  'estudiante@universidad.edu.ec', 'Ingeniería',          'usuario',    crypt('EcoSmart2026', gen_salt('bf')), true, true),

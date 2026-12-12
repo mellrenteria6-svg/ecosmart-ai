@@ -1,9 +1,5 @@
-// "API" simulada de EcoSmart AI. Aplica las reglas de negocio RN01–RN16 sobre
-// datos guardados en el navegador (localStorage). Cada operación que modifica
-// datos se ejecuta dentro de `transaccion`, que confirma todo o nada (RF14).
-
 import { useSyncExternalStore } from 'react'
-import { CATEGORIAS_SEMILLA, INSTITUCIONES_SEMILLA, crearDbSemilla } from './seed'
+import { CATEGORIAS_SEMILLA, DOMINIOS_INTERNOS_SEMILLA, INSTITUCIONES_SEMILLA, crearDbSemilla } from './seed'
 import type {
   AlertaFraude,
   Auditoria,
@@ -33,12 +29,7 @@ const HORA = 60 * 60 * 1000
 
 export class ApiError extends Error {}
 
-// ---------------------------------------------------------------------------
-// Modo de datos
-//  - local: todo vive en el navegador (demo publicada sin servidor)
-//  - servidor: las acciones se ejecutan en el servidor Node contra PostgreSQL.
-//    Se activa con VITE_API_URL (por ejemplo /api en desarrollo).
-// ---------------------------------------------------------------------------
+
 const API_URL: string | undefined = (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_API_URL
 export const MODO_SERVIDOR = !!API_URL
 
@@ -61,7 +52,6 @@ async function llamarApi<T>(ruta: string, cuerpo?: unknown, metodo = cuerpo === 
   return datos as T
 }
 
-/** En modo servidor, la acción se ejecuta en el servidor; en modo local, aquí mismo. */
 function remoto<A extends unknown[], R>(nombre: string, local: (...args: A) => R) {
   return async (...args: A): Promise<Awaited<R>> => {
     if (!MODO_SERVIDOR) return await local(...args)
@@ -70,19 +60,15 @@ function remoto<A extends unknown[], R>(nombre: string, local: (...args: A) => R
   }
 }
 
-/** Descarga del servidor la vista de datos que corresponde al usuario. */
 export async function refrescarDesdeServidor() {
   if (!MODO_SERVIDOR) return
   try {
     await llamarApi('/estado')
   } catch {
-    // sin conexión: se sigue mostrando la copia local
   }
 }
 
-/** Uso exclusivo del servidor: carga la base leída de PostgreSQL y la devuelve tras la acción. */
 export const motorServidor = {
-  /** Con "congelar", los registros en memoria quedan de solo lectura y cada acción intenta primero sin copiarlos. */
   cargar(db: Db, opciones: { congelar?: boolean } = {}) {
     filasCongeladas = !!opciones.congelar
     if (filasCongeladas) congelarTablas(db, Object.keys(db))
@@ -91,9 +77,6 @@ export const motorServidor = {
   db: () => snapshot.db,
 }
 
-// ---------------------------------------------------------------------------
-// Estado y persistencia
-// ---------------------------------------------------------------------------
 
 export interface Snapshot {
   db: Db
@@ -117,16 +100,13 @@ function escribir(clave: string, valor: unknown) {
     if (valor === null) localStorage.removeItem(clave)
     else localStorage.setItem(clave, JSON.stringify(valor))
   } catch {
-    // Almacenamiento lleno o bloqueado: el prototipo sigue funcionando en memoria.
   }
 }
 
 function cargarDb(): Db {
   const db = leer<Db | null>(CLAVE_DB, null)
   if (db && db.version === 2) {
-    // Migración: el clasificador simulado se reemplazó por el modelo CLIP
-    if (db.config.modeloVersion === 'eco-clf-1.0-sim') db.config.modeloVersion = 'clip-vit-b32-q8-zs-1.0'
-    // Migración: categoría "Otros plásticos" y descripción de cada categoría
+    if (db.config.modeloVersion === 'eco-clf-1.0-sim' || db.config.modeloVersion === 'clip-vit-b32-q8-zs-1.0') db.config.modeloVersion = 'clip-vit-b32-q8-sonda-1.2'
     const semilla = CATEGORIAS_SEMILLA
     semilla.forEach((c) => {
       const existente = db.categorias.find((x) => x.id === c.id)
@@ -139,7 +119,6 @@ function cargarDb(): Db {
         })
       } else if (!existente.descripcion) existente.descripcion = c.descripcion
     })
-    // Migración 012: el complejo deportivo vuelve a estar activo (una sola vez)
     const MIGRACION_012 = `${CLAVE_DB}.m012`
     if (!leer(MIGRACION_012, false)) {
       const deportes = db.puntos.find((p) => p.id === 'p-deportes')
@@ -150,7 +129,6 @@ function cargarDb(): Db {
       }
       escribir(MIGRACION_012, true)
     }
-    // Migración: varias universidades con sus dominios de correo
     if (!db.instituciones) db.instituciones = []
     INSTITUCIONES_SEMILLA.forEach((i) => {
       if (!db.instituciones.some((x) => x.id === i.id)) db.instituciones.push({ ...i, dominios: [...i.dominios] })
@@ -203,11 +181,7 @@ export function useStore(): Snapshot {
   return useSyncExternalStore(suscribir, obtenerSnapshot)
 }
 
-/**
- * Copia profunda de datos planos (objetos, listas, números y textos: lo único que guarda la base).
- * Cada registro se copia con {...registro}, que V8 resuelve de una vez para objetos de la misma
- * forma, y solo se recorre lo anidado. Con 20 000 reciclajes tarda ~2 ms; structuredClone, ~100 (RNF09).
- */
+
 function copiar<T>(v: T): T {
   if (typeof v !== 'object' || v === null) return v
   if (Array.isArray(v)) {
@@ -224,10 +198,7 @@ function copiar<T>(v: T): T {
   return copia as T
 }
 
-// En el servidor los registros en memoria están congelados (Object.freeze). Una acción se intenta
-// primero con copias superficiales de las listas: si solo agrega registros (registrar un reciclaje,
-// una notificación), no hace falta copiar 20 000 filas. Si intenta cambiar un registro existente,
-// JavaScript lo impide con un TypeError y la acción se repite desde cero con la copia completa.
+
 let filasCongeladas = false
 
 function congelar(v: unknown) {
@@ -243,11 +214,7 @@ function congelarTablas(db: Db, claves: Iterable<string>) {
   }
 }
 
-/**
- * Borrador perezoso: cada tabla se copia solo la primera vez que la acción la usa. Las tablas
- * que no toca siguen siendo las mismas listas, y así el servidor sabe que no debe revisarlas.
- * Con "superficial" se copia solo la lista (los registros congelados se comparten).
- */
+
 function borradorDe(db: Db, superficial = false) {
   const copias = new Map<string, unknown>()
   const d = {} as Db
@@ -270,14 +237,12 @@ function borradorDe(db: Db, superficial = false) {
   const confirmar = (): Db => {
     const final = { ...db } as unknown as Record<string, unknown>
     for (const [k, v] of copias) final[k] = v
-    // Claves nuevas que la acción haya agregado
     for (const k of Object.keys(d)) if (!(k in db)) final[k] = (d as unknown as Record<string, unknown>)[k]
     return final as unknown as Db
   }
   return { d, confirmar, tocadas: () => [...copias.keys(), ...Object.keys(d).filter((k) => !(k in db))] }
 }
 
-/** Ejecuta cambios sobre una copia; si algo falla no se confirma nada. */
 function transaccion<T>(fn: (d: Db) => T): T {
   let resultado!: T
   let borrador: Db | null = null
@@ -288,7 +253,6 @@ function transaccion<T>(fn: (d: Db) => T): T {
       borrador = intento.confirmar()
       congelarTablas(borrador, intento.tocadas())
     } catch (e) {
-      // TypeError: quiso cambiar un registro congelado. Se descarta el intento y se repite con copia completa.
       if (!(e instanceof TypeError)) throw e
     }
   }
@@ -298,8 +262,7 @@ function transaccion<T>(fn: (d: Db) => T): T {
     borrador = completo.confirmar()
     if (filasCongeladas) congelarTablas(borrador, completo.tocadas())
   }
-  // Se guarda antes de confirmar: si el almacenamiento está lleno no se pierde nada en silencio
-  // (en el servidor no hay almacenamiento del navegador: allí guarda PostgreSQL)
+  
   if (!filasCongeladas) {
     try {
       localStorage.setItem(CLAVE_DB, JSON.stringify(borrador))
@@ -313,7 +276,6 @@ function transaccion<T>(fn: (d: Db) => T): T {
   return resultado
 }
 
-// Otras pestañas del navegador
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (e) => {
     if (e.key === CLAVE_DB || e.key === CLAVE_SESION || e.key === CLAVE_COLA) {
@@ -333,8 +295,6 @@ if (typeof window !== 'undefined') {
   window.addEventListener('offline', () => emitir({}))
 }
 
-// Desarrollo: si cambia este archivo, se recarga la página completa en vez de reemplazar el
-// módulo en caliente; así no quedan dos copias del estado y la sesión se conserva.
 ;(import.meta as { hot?: { accept: (cb: () => void) => void } }).hot?.accept(() => location.reload())
 
 export function restablecerDemo() {
@@ -343,11 +303,7 @@ export function restablecerDemo() {
   emitir({ db: nueva, sesion: null, cola: [] })
 }
 
-// ---------------------------------------------------------------------------
-// Utilidades
-// ---------------------------------------------------------------------------
 
-/** Identificador único (UUID, compatible con las llaves de PostgreSQL). */
 export function nuevoId(prefijo: string) {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID()
   return `${prefijo}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`
@@ -409,8 +365,7 @@ function auditar(
     detalle,
     creadoEn: Date.now(),
   }
-  d.auditoria.push(evento) // solo se agrega, nunca se edita ni borra (RN10, RNF07)
-}
+  d.auditoria.push(evento) }
 
 function notificar(d: Db, usuarioId: string, titulo: string, mensaje: string) {
   d.notificaciones.push({
@@ -428,12 +383,10 @@ function enviarCorreo(d: Db, para: string, asunto: string, cuerpo: string, enlac
 }
 
 function crearAlerta(d: Db, alerta: Omit<AlertaFraude, 'id' | 'estado' | 'creadoEn'>) {
-  // RF26: la alerta solo informa; nunca sanciona automáticamente al usuario
   d.alertas.push({ ...alerta, id: nuevoId('al'), estado: 'abierta', creadoEn: Date.now() })
 }
 
 function registrarMovimiento(d: Db, mov: Omit<MovimientoPuntos, 'id' | 'creadoEn'>) {
-  // Los movimientos son inmutables; las correcciones se hacen con ajustes (RN07)
   d.movimientos.push({ ...mov, id: nuevoId('m'), creadoEn: Date.now() })
 }
 
@@ -444,9 +397,6 @@ function requiereRol(d: Db, usuarioId: string, ...roles: Rol[]) {
   return u
 }
 
-// ---------------------------------------------------------------------------
-// Saldo y consultas (RF03, RF15)
-// ---------------------------------------------------------------------------
 
 export function saldoConfirmado(d: Db, usuarioId: string) {
   return d.movimientos
@@ -483,7 +433,6 @@ export function puntosAsignados(d: Db, recolectorId: string) {
   return d.puntos.filter((p) => asignacionVigente(d, recolectorId, p.id))
 }
 
-/** Universidad a la que pertenece un correo, según su dominio exacto. */
 export function institucionPorCorreo(d: Db, correo: string): Institucion | undefined {
   const dominio = correo.trim().toLowerCase().split('@')[1]
   if (!dominio) return undefined
@@ -491,13 +440,7 @@ export function institucionPorCorreo(d: Db, correo: string): Institucion | undef
 }
 
 export const INSTITUCION_INVITADOS = 'inst-invitados'
-/** Algo@algo.algo, sin espacios: lo mínimo para que el correo pueda recibir la verificación. */
 export const correoValido = (correo: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo.trim())
-
-/** Universidad de un registro nuevo: la del dominio o, si no hay, "Invitados" (si está activa). */
-export function institucionParaRegistro(d: Db, correo: string): Institucion | undefined {
-  return institucionPorCorreo(d, correo) ?? d.instituciones.find((i) => i.id === INSTITUCION_INVITADOS && i.activa)
-}
 
 export function nombreInstitucion(d: Db, id: string) {
   return d.instituciones.find((i) => i.id === id)?.siglas ?? '—'
@@ -510,10 +453,6 @@ export function usuarioActual(s: Snapshot): Usuario | null {
   return u
 }
 
-// ---------------------------------------------------------------------------
-// Autenticación (RF01, RF02, RNF13)
-// ---------------------------------------------------------------------------
-
 function validarPassword(password: string) {
   if (password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
     throw new ApiError('La contraseña debe tener al menos 8 caracteres e incluir letras y números.')
@@ -521,7 +460,6 @@ function validarPassword(password: string) {
 }
 
 function crearToken(d: Db, usuarioId: string, tipo: Token['tipo'], minutos: number, token?: string) {
-  // Un token nuevo invalida los anteriores del mismo tipo
   d.tokens.forEach((t) => {
     if (t.usuarioId === usuarioId && t.tipo === tipo) t.usado = true
   })
@@ -545,7 +483,6 @@ export async function registrar(datos: {
   password: string
   consentimiento: boolean
 }) {
-  // Sin verificación por correo: la cuenta queda lista y se entra de inmediato
   if (MODO_SERVIDOR) {
     const r = await llamarApi<{ usuario: { id: string }; sesion: Sesion }>('/auth/registro', datos)
     emitir({ sesion: r.sesion })
@@ -554,60 +491,35 @@ export async function registrar(datos: {
   }
   const correo = datos.correo.trim().toLowerCase()
   if (!datos.nombre.trim()) throw new ApiError('Ingresa tu nombre.')
-  // RN01 (ajustada): el correo debe pertenecer a una universidad autorizada
-  if (!correoValido(correo)) throw new ApiError('Escribe un correo válido, por ejemplo nombre@gmail.com.')
-  const institucion = institucionParaRegistro(snapshot.db, correo)
-  if (!institucion) {
-    throw new ApiError('Usa el correo de una universidad participante. Si tu universidad no aparece, pide al administrador que la agregue.')
-  }
+  if (!correoValido(correo)) throw new ApiError('Escribe un correo válido.')
   if (!datos.consentimiento) throw new ApiError('Debes aceptar el aviso de privacidad para continuar.')
   validarPassword(datos.password)
   const passwordHash = await hashPassword(correo, datos.password)
-  const nuevo = transaccion((d) => {
-    if (d.usuarios.some((u) => u.correo === correo)) {
-      throw new ApiError('Ya existe una cuenta con este correo. Inicia sesión o recupera tu contraseña.')
+  const activado = transaccion((d) => {
+    let u = d.usuarios.find((x) => x.correo === correo)
+    if (!u) {
+      const dominio = correo.split('@')[1]
+      const reservado = !!institucionPorCorreo(d, correo) || Object.values({ ...DOMINIOS_INTERNOS_SEMILLA, ...d.dominiosInternos }).includes(dominio)
+      const invitados = d.instituciones.some((i) => i.id === INSTITUCION_INVITADOS && i.activa)
+      if (reservado || !invitados) throw new ApiError('Este correo aún no está habilitado en EcoSmart AI.')
+      u = {
+        id: nuevoId('u'), nombre: datos.nombre.trim(), correo, institucionId: INSTITUCION_INVITADOS, facultad: '', rol: 'usuario',
+        passwordHash, verificado: false, bloqueado: false, intentosFallidos: 0, sesionVersion: 1, creadoEn: Date.now(), consentimientoPrivacidad: true,
+      }
+      d.usuarios.push(u)
     }
-    const usuario: Usuario = {
-      id: nuevoId('u'),
-      nombre: datos.nombre.trim(),
-      correo,
-      institucionId: institucion.id,
-      facultad: datos.facultad,
-      rol: 'usuario',
-      passwordHash,
-      verificado: true,
-      bloqueado: false,
-      intentosFallidos: 0,
-      sesionVersion: 1,
-      creadoEn: Date.now(),
-      consentimientoPrivacidad: true,
-    }
-    d.usuarios.push(usuario)
-    return usuario
-  })
-  emitir({ sesion: { usuarioId: nuevo.id, sesionVersion: nuevo.sesionVersion, creadaEn: Date.now() } })
-  return nuevo
-}
-
-export function reenviarVerificacion(correo: string) {
-  if (MODO_SERVIDOR) return void llamarApi('/auth/reenviar', { correo }).catch(() => {})
-  transaccion((d) => {
-    const u = d.usuarios.find((x) => x.correo === correo.trim().toLowerCase())
-    if (!u || u.verificado) return
-    const token = crearToken(d, u.id, 'verificacion', 24 * 60)
-    enviarCorreo(d, u.correo, 'Nuevo enlace de verificación', 'Usa este enlace para verificar tu cuenta.', `#/verificar?token=${token}`)
-  })
-}
-
-export async function verificarCorreo(token: string): Promise<Usuario> {
-  if (MODO_SERVIDOR) return (await llamarApi<{ usuario: Usuario }>('/auth/verificar', { token })).usuario
-  return transaccion((d) => {
-    const t = consumirToken(d, token, 'verificacion')
-    const u = actor(d, t.usuarioId)
+    if (u.verificado) throw new ApiError('Esta cuenta ya está registrada. Inicia sesión o recupera tu contraseña.')
+    u.nombre = datos.nombre.trim()
+    if (datos.facultad.trim() && u.institucionId !== INSTITUCION_INVITADOS) u.facultad = datos.facultad.trim()
+    u.passwordHash = passwordHash
     u.verificado = true
-    auditar(d, u.id, 'Verificar correo', 'USUARIO', u.id, u.correo)
+    u.consentimientoPrivacidad = true
+    u.intentosFallidos = 0
+    auditar(d, u.id, 'Activar cuenta', 'USUARIO', u.id, correo)
     return u
   })
+  emitir({ sesion: { usuarioId: activado.id, sesionVersion: activado.sesionVersion, creadaEn: Date.now() } })
+  return activado
 }
 
 export type ResultadoLogin = { tipo: 'ok'; usuario: Usuario }
@@ -623,10 +535,10 @@ export async function iniciarSesion(correoIn: string, password: string): Promise
   }
   const correo = correoIn.trim().toLowerCase()
   const hash = await hashPassword(correo, password)
-  // Los intentos fallidos se guardan aunque el login falle, por eso el error se devuelve y no se lanza.
   const resultado = transaccion<ResultadoLogin | { error: string }>((d) => {
     const u = d.usuarios.find((x) => x.correo === correo)
     if (!u) return { error: 'Correo o contraseña incorrectos.' }
+    if (!u.verificado) return { error: 'Esta cuenta aún no está registrada: entra a "Crear cuenta" con este correo y elige tu contraseña.' }
     if (u.bloqueoTemporalHasta && u.bloqueoTemporalHasta > Date.now()) {
       const min = Math.ceil((u.bloqueoTemporalHasta - Date.now()) / 60000)
       return { error: `Cuenta bloqueada temporalmente por intentos fallidos. Intenta en ${min} min.` }
@@ -644,7 +556,6 @@ export async function iniciarSesion(correoIn: string, password: string): Promise
     if (u.bloqueado) return { error: 'Tu cuenta está bloqueada. Comunícate con el administrador.' }
     u.intentosFallidos = 0
     u.bloqueoTemporalHasta = undefined
-    // Sin códigos al entrar (decisión del equipo): el único código es el de cambiar la contraseña
     return { tipo: 'ok', usuario: u }
   })
   if ('error' in resultado) throw new ApiError(resultado.error)
@@ -655,32 +566,88 @@ export async function iniciarSesion(correoIn: string, password: string): Promise
 }
 
 
-// ---------------------------------------------------------------------------
-// Cuentas internas por rol (solo con servidor): la administración las crea con el dominio
-// de cada rol, por ejemplo juan@aliado.eco.smart.com (RF25)
-// ---------------------------------------------------------------------------
+
 export type DominiosInternos = Record<Rol, string>
 
-function exigirServidor() {
-  if (!MODO_SERVIDOR) throw new ApiError('Las cuentas internas se crean en el modo con base de datos.')
+const ROLES_DOMINIO: Rol[] = ['usuario', 'recolector', 'aliado', 'admin']
+
+function adminActual(d: Db, adminId = snapshot.sesion?.usuarioId) {
+  const u = adminId ? d.usuarios.find((x) => x.id === adminId) : undefined
+  if (!u || u.rol !== 'admin') throw new ApiError('No tienes permiso para realizar esta acción.')
+  return u
 }
 
+type DatosCuenta = { nombre: string; usuario: string; rol: Rol; institucionId: string; facultad: string }
+
 export async function obtenerDominiosInternos(): Promise<DominiosInternos> {
-  exigirServidor()
+  if (!MODO_SERVIDOR) return { ...DOMINIOS_INTERNOS_SEMILLA, ...snapshot.db.dominiosInternos }
   return (await llamarApi<{ dominios: DominiosInternos }>('/admin/dominios')).dominios
 }
 
 export async function guardarDominiosInternos(dominios: DominiosInternos): Promise<DominiosInternos> {
-  exigirServidor()
-  return (await llamarApi<{ dominios: DominiosInternos }>('/admin/dominios', { dominios }, 'PUT')).dominios
+  if (MODO_SERVIDOR) return (await llamarApi<{ dominios: DominiosInternos }>('/admin/dominios', { dominios }, 'PUT')).dominios
+  return transaccion((d) => {
+    const admin = adminActual(d)
+    const limpios = Object.fromEntries(ROLES_DOMINIO.map((r) => [r, String(dominios[r] ?? '').trim().toLowerCase()])) as DominiosInternos
+    if (ROLES_DOMINIO.some((r) => !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(limpios[r]))) throw new ApiError('Escribe dominios válidos, por ejemplo eco.smart.com.')
+    if (new Set(Object.values(limpios)).size !== ROLES_DOMINIO.length) throw new ApiError('Cada rol necesita un dominio distinto.')
+    d.dominiosInternos = limpios
+    auditar(d, admin.id, 'Guardar dominios internos', 'DOMINIO_INTERNO', '*', Object.values(limpios).join(', '))
+    return limpios
+  })
 }
 
-/** Reserva el correo; la persona lo activa en Regístrate con su propia contraseña. */
-export async function crearCuentaInterna(datos: { nombre: string; usuario: string; rol: Rol; institucionId: string; facultad: string }) {
-  exigirServidor()
-  const r = await llamarApi<{ correo: string }>('/admin/cuentas', datos)
-  await refrescarDesdeServidor()
-  return r
+export async function crearCuentaInterna(datos: DatosCuenta) {
+  if (MODO_SERVIDOR) {
+    const r = await llamarApi<{ correo: string }>('/admin/cuentas', datos)
+    await refrescarDesdeServidor()
+    return r
+  }
+  return crearCuentaInterna__local(snapshot.sesion?.usuarioId ?? '', datos)
+}
+
+export function crearCuentaInterna__local(adminId: string, datos: DatosCuenta) {
+  return transaccion((d) => {
+    const admin = adminActual(d, adminId)
+    const usuario = datos.usuario.trim().toLowerCase()
+    if (!ROLES_DOMINIO.includes(datos.rol)) throw new ApiError('Elige un rol válido.')
+    const dominios = { ...DOMINIOS_INTERNOS_SEMILLA, ...d.dominiosInternos }
+    let correo: string
+    if (datos.rol === 'usuario' && usuario.includes('@')) {
+      if (!/^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(usuario)) throw new ApiError('Escribe un correo válido, por ejemplo juan.perez@espol.edu.ec')
+      const dominio = usuario.split('@')[1]
+      if (ROLES_DOMINIO.some((r) => r !== 'usuario' && dominios[r] === dominio)) throw new ApiError('Ese dominio es de las cuentas de otro rol (recolector, aliado o administrador).')
+      correo = usuario
+    } else {
+      if (!/^[a-z0-9]([a-z0-9._-]{0,38}[a-z0-9])?$/.test(usuario)) throw new ApiError('El usuario solo puede tener letras, números, punto, guion o guion bajo (sin espacios ni tildes), por ejemplo: juan.perez')
+      correo = `${usuario}@${dominios[datos.rol]}`
+    }
+    if (d.usuarios.some((u) => u.correo === correo)) throw new ApiError(`Ya existe la cuenta ${correo}.`)
+    const institucionId =
+      datos.rol === 'usuario'
+        ? (institucionPorCorreo(d, correo)?.id ?? INSTITUCION_INVITADOS)
+        : d.instituciones.some((i) => i.id === datos.institucionId)
+          ? datos.institucionId
+          : INSTITUCION_INVITADOS
+    const nuevo: Usuario = {
+      id: nuevoId('u'),
+      nombre: datos.nombre.trim() || correo.split('@')[0],
+      correo,
+      institucionId,
+      facultad: institucionId === INSTITUCION_INVITADOS ? '' : datos.facultad.trim(),
+      rol: datos.rol,
+      passwordHash: codigoAleatorio(32), // sin contraseña conocida hasta que la persona se registre
+      verificado: false,
+      bloqueado: false,
+      intentosFallidos: 0,
+      sesionVersion: 1,
+      creadoEn: Date.now(),
+      consentimientoPrivacidad: false,
+    }
+    d.usuarios.push(nuevo)
+    auditar(d, admin.id, 'Crear cuenta', 'USUARIO', nuevo.id, `${correo} (${datos.rol}), pendiente de registro`)
+    return { correo }
+  })
 }
 
 export function cerrarSesion() {
@@ -694,7 +661,7 @@ export function cerrarSesion() {
   if (s) {
     transaccion((d) => {
       const u = d.usuarios.find((x) => x.id === s.usuarioId)
-      if (u) u.sesionVersion += 1 // revoca los tokens anteriores
+      if (u) u.sesionVersion += 1 
     })
   }
   emitir({ sesion: null })
@@ -705,8 +672,7 @@ export function solicitarRestablecimiento(correoIn: string) {
   const correo = correoIn.trim().toLowerCase()
   transaccion((d) => {
     const u = d.usuarios.find((x) => x.correo === correo)
-    if (!u) return // respuesta genérica: no revela si el correo existe
-    // Cambiar la contraseña pide un código de 6 dígitos enviado al correo
+    if (!u) return 
     const codigo = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000))
     crearToken(d, u.id, 'restablecer', 15, codigo)
     enviarCorreo(d, u.correo, 'Código para cambiar tu contraseña', `Tu código para cambiar la contraseña de EcoSmart AI es ${codigo}. Vence en 15 minutos.`)
@@ -736,9 +702,31 @@ export async function restablecerPassword(correoIn: string, codigo: string, pass
   if (snapshot.sesion?.usuarioId === u.id) emitir({ sesion: null })
 }
 
-// ---------------------------------------------------------------------------
-// Puntos de reciclaje (RF04–RF07)
-// ---------------------------------------------------------------------------
+export async function cambiarPassword(actual: string, nueva: string) {
+  validarPassword(nueva)
+  const s = snapshot.sesion
+  if (!s) throw new ApiError('Tu sesión expiró. Vuelve a iniciar sesión.')
+  if (MODO_SERVIDOR) {
+    const r = await llamarApi<{ sesion: Sesion }>('/auth/cambiar-password', { actual, nueva })
+    emitir({ sesion: r.sesion })
+    return
+  }
+  const u = snapshot.db.usuarios.find((x) => x.id === s.usuarioId)
+  if (!u) throw new ApiError('Tu sesión expiró. Vuelve a iniciar sesión.')
+  if ((await hashPassword(u.correo, actual)) !== u.passwordHash) throw new ApiError('La contraseña actual no es correcta.')
+  if (actual === nueva) throw new ApiError('La contraseña nueva debe ser distinta de la actual.')
+  const hash = await hashPassword(u.correo, nueva)
+  const version = transaccion((d) => {
+    const usuario = actor(d, u.id)
+    usuario.passwordHash = hash
+    usuario.sesionVersion += 1
+    auditar(d, usuario.id, 'Cambiar contraseña', 'USUARIO', usuario.id, 'Desde el perfil; otras sesiones cerradas')
+    return usuario.sesionVersion
+  })
+  emitir({ sesion: { usuarioId: u.id, sesionVersion: version, creadaEn: Date.now() } })
+}
+
+
 
 export function puntoPorCodigo(codigoIn: string) {
   const codigo = codigoIn.trim().toUpperCase()
@@ -786,9 +774,7 @@ function guardarPunto__local(adminId: string, datos: Omit<PuntoReciclaje, 'id' |
   })
 }
 
-// ---------------------------------------------------------------------------
-// Categorías y configuración (RF16, RF29)
-// ---------------------------------------------------------------------------
+
 
 function actualizarCategoria__local(adminId: string, id: string, cambiosIn: Pick<CategoriaResiduo, 'unidad' | 'puntosPorUnidad' | 'minimo' | 'maximo' | 'descripcion'>) {
   const { unidad, puntosPorUnidad, minimo, maximo, descripcion } = cambiosIn
@@ -823,11 +809,7 @@ function actualizarConfig__local(adminId: string, cambios: Partial<Configuracion
   })
 }
 
-// ---------------------------------------------------------------------------
-// Reciclaje (RF08–RF11, RF30)
-// ---------------------------------------------------------------------------
 
-// Huella convertida a dos números de 32 bits; se recuerda para no convertir miles de textos en cada registro
 const huellasNumericas = new Map<string, readonly [number, number] | null>()
 function huellaNumerica(h: string) {
   let n = huellasNumericas.get(h)
@@ -840,7 +822,6 @@ function huellaNumerica(h: string) {
   return n
 }
 
-/** Bits distintos entre dos huellas de 64 bits (16 caracteres hexadecimales). */
 function distanciaHamming(a: string, b: string) {
   const x = huellaNumerica(a)
   const y = huellaNumerica(b)
@@ -853,6 +834,9 @@ function bits(x: number) {
   n = (n & 0x33333333) + ((n >>> 2) & 0x33333333)
   return (((n + (n >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24
 }
+
+/** Ventana para avisar cuando la misma persona registra el mismo material en dos puntos distintos. */
+const MINUTOS_OTRO_PUNTO = 30
 
 export interface DatosReciclaje {
   idempotencyKey: string
@@ -869,11 +853,9 @@ export interface DatosReciclaje {
 }
 
 function registrarReciclaje__local(datos: DatosReciclaje): { reciclaje: Reciclaje; repetido: boolean } {
-  // Idempotencia: la misma clave devuelve el mismo resultado (RNF03, RN16)
   const existente = snapshot.db.reciclajes.find((r) => r.idempotencyKey === datos.idempotencyKey)
   if (existente) return { reciclaje: existente, repetido: true }
 
-  // Fotos duplicadas o casi idénticas (RN05). Se revisa antes para poder dejar la alerta (RF26).
   const limiteFotos = Date.now() - snapshot.db.config.diasRetencionFotos * 24 * HORA
   const repetida = snapshot.db.reciclajes.find(
     (r) => r.creadoEn >= limiteFotos && distanciaHamming(r.fotoHash, datos.fotoHash) <= 5,
@@ -892,7 +874,7 @@ function registrarReciclaje__local(datos: DatosReciclaje): { reciclaje: Reciclaj
 
   return transaccion((d) => {
     const u = requiereRol(d, datos.usuarioId, 'usuario')
-    if (!u.verificado) throw new ApiError('Verifica tu correo antes de reciclar.')
+    if (!u.verificado) throw new ApiError('Esta cuenta aún no está registrada.')
     const punto = d.puntos.find((p) => p.codigoQr === datos.codigoPunto.trim().toUpperCase())
     if (!punto || !punto.visible) throw new ApiError('El punto de reciclaje ya no existe.')
     if (punto.estado !== 'activo') throw new ApiError(`El punto "${punto.nombre}" no está activo en este momento.`)
@@ -904,7 +886,6 @@ function registrarReciclaje__local(datos: DatosReciclaje): { reciclaje: Reciclaj
     if (!(datos.cantidad >= cat.minimo && datos.cantidad <= cat.maximo)) {
       throw new ApiError(`La cantidad de ${cat.nombre} debe estar entre ${cat.minimo} y ${cat.maximo} ${cat.unidad}.`)
     }
-    // Tope diario (RN05)
     const inicio = inicioDelDia()
     const hoy = d.reciclajes.filter((r) => r.usuarioId === u.id && r.creadoEn >= inicio && r.estado !== 'rechazado').length
     if (hoy >= d.config.topeDiario) {
@@ -912,13 +893,19 @@ function registrarReciclaje__local(datos: DatosReciclaje): { reciclaje: Reciclaj
     }
     const corregido = datos.categoriaId !== datos.categoriaIa
     const baja = datos.confianzaIa < d.config.umbralConfianza
-    // Muchas unidades: el recolector compara la cantidad con lo que se ve en la foto
     const limite = d.config.revisionDesdeCantidad ?? 5
     const muchas = datos.cantidad > limite
+    
+    const momento = datos.creadoEn ?? Date.now()
+    const enOtroPunto = d.reciclajes.find(
+      (r) => r.usuarioId === u.id && r.categoriaId === cat.id && r.puntoId !== punto.id && r.estado !== 'rechazado' && Math.abs(r.creadoEn - momento) <= MINUTOS_OTRO_PUNTO * 60 * 1000,
+    )
+    const puntoAnterior = enOtroPunto && d.puntos.find((p) => p.id === enOtroPunto.puntoId)?.nombre
     const motivos = [
       corregido && 'categoría corregida por el usuario',
       baja && `confianza de la IA menor a ${Math.round(d.config.umbralConfianza * 100)} %`,
       muchas && `más de ${limite} ${cat.unidad}: comparar la cantidad con la foto`,
+      enOtroPunto && `registró ${cat.nombre} en ${puntoAnterior ?? 'otro punto'} hace poco: confirmar que el residuo está en este contenedor`,
     ].filter(Boolean)
 
     const reciclaje: Reciclaje = {
@@ -947,6 +934,14 @@ function registrarReciclaje__local(datos: DatosReciclaje): { reciclaje: Reciclaj
     const recientes = d.reciclajes.filter((r) => r.usuarioId === u.id && r.creadoEn >= Date.now() - 10 * 60 * 1000)
     if (recientes.length >= 3) {
       crearAlerta(d, { regla: 'Ráfaga de registros', evidencia: `${recientes.length} registros en menos de 10 minutos en ${punto.nombre}.`, usuarioId: u.id, reciclajeId: reciclaje.id })
+    }
+    if (enOtroPunto) {
+      crearAlerta(d, {
+        regla: 'Mismo material en otro punto',
+        evidencia: `Registró ${cat.nombre} en ${punto.nombre} y también en ${puntoAnterior ?? 'otro punto'} con ${Math.round(Math.abs(reciclaje.creadoEn - enOtroPunto.creadoEn) / 60000)} min de diferencia. Puede ser el mismo residuo fotografiado dos veces.`,
+        usuarioId: u.id,
+        reciclajeId: reciclaje.id,
+      })
     }
     if (datos.cantidad >= cat.maximo) {
       crearAlerta(d, { regla: 'Cantidad en el máximo permitido', evidencia: `Reportó ${datos.cantidad} ${cat.unidad} de ${cat.nombre}, el máximo de la categoría.`, usuarioId: u.id, reciclajeId: reciclaje.id })
@@ -1115,6 +1110,7 @@ function guardarRecompensa__local(adminId: string, datosIn: Omit<Recompensa, 'id
     }
     if (!datos.procedencia?.trim()) throw new ApiError('Indica la procedencia de la recompensa.')
     if (!datos.nombre.trim()) throw new ApiError('La recompensa necesita un nombre.')
+    if (datos.costo < 0 || datos.stock < 0) throw new ApiError('No se permiten números negativos en el costo ni en el stock.')
     if (datos.activa) {
       if (!(datos.costo > 0) || !Number.isInteger(datos.costo)) throw new ApiError('Para activar la recompensa el costo debe ser un entero positivo.')
       if (!(datos.stock >= 0) || !Number.isInteger(datos.stock)) throw new ApiError('El stock debe ser un entero mayor o igual a cero.')
@@ -1366,7 +1362,8 @@ function cambiarBloqueo__local(adminId: string, usuarioId: string, bloquear: boo
 function crearAjuste__local(adminId: string, usuarioId: string, puntos: number, motivo: string) {
   transaccion((d) => {
     requiereRol(d, adminId, 'admin')
-    if (!Number.isInteger(puntos) || puntos === 0) throw new ApiError('El ajuste debe ser un número entero distinto de cero.')
+    if (puntos < 0) throw new ApiError('No se permiten números negativos en el ajuste de EcoPoints.')
+    if (!Number.isInteger(puntos) || puntos === 0) throw new ApiError('El ajuste debe ser un número entero mayor que cero.')
     if (!motivo.trim()) throw new ApiError('El ajuste exige un motivo.')
     const u = actor(d, usuarioId)
     if (u.eliminadoEn) throw new ApiError('Esta cuenta fue eliminada por su titular y ya no se puede modificar.')
@@ -1515,6 +1512,33 @@ function resolverAlerta__local(adminId: string, id: string, estado: Exclude<Esta
   })
 }
 
+function cambiarNombre__local(usuarioId: string, nombre: string) {
+  return transaccion((d) => {
+    const u = actor(d, usuarioId)
+    const limpio = String(nombre ?? '').trim().replace(/\s+/g, ' ')
+    if (limpio.length < 2) throw new ApiError('Escribe tu nombre.')
+    if (limpio.length > 120) throw new ApiError('El nombre es demasiado largo.')
+    if (limpio === u.nombre) return u.nombre
+    auditar(d, u.id, 'Cambiar nombre', 'USUARIO', u.id, `${u.nombre} → ${limpio}`)
+    u.nombre = limpio
+    return u.nombre
+  })
+}
+
+/** Foto de perfil: un JPEG pequeño (lo recorta el navegador) o '' para quitarla. */
+function cambiarFotoPerfil__local(usuarioId: string, foto: string) {
+  return transaccion((d) => {
+    const u = actor(d, usuarioId)
+    const valor = String(foto ?? '')
+    if (valor && (!/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/=]+$/.test(valor) || valor.length > 300000)) {
+      throw new ApiError('Esa imagen no se puede usar. Prueba con otra foto (JPG o PNG).')
+    }
+    u.fotoPerfil = valor
+    auditar(d, u.id, valor ? 'Cambiar foto de perfil' : 'Quitar foto de perfil', 'USUARIO', u.id, '')
+    return valor
+  })
+}
+
 function cambiarAnonimatoRanking__local(usuarioId: string, anonimo: boolean) {
   transaccion((d) => {
     const u = actor(d, usuarioId)
@@ -1535,8 +1559,7 @@ function guardarInstitucion__local(adminId: string, datos: Omit<Institucion, 'id
     const siglas = datos.siglas.trim().toUpperCase()
     if (!nombre || !siglas) throw new ApiError('Indica el nombre y las siglas de la universidad.')
     const dominios = [...new Set(datos.dominios.map((x) => x.trim().toLowerCase().replace(/^@/, '')).filter(Boolean))]
-    // "Invitados" no tiene dominios: recibe los correos que no son de ninguna universidad
-    if (!dominios.length && datos.id !== INSTITUCION_INVITADOS) throw new ApiError('Agrega al menos un dominio de correo.')
+    // Los dominios son informativos: para entrar hace falta el correo que crea la administración
     const invalido = dominios.find((x) => !DOMINIO_VALIDO.test(x))
     if (invalido) throw new ApiError(`"${invalido}" no es un dominio válido. Ejemplo: espol.edu.ec`)
     for (const dom of dominios) {
@@ -1583,6 +1606,8 @@ export const eliminarCategoria = remoto('eliminarCategoria', eliminarCategoria__
 export const reactivarCategoria = remoto('reactivarCategoria', reactivarCategoria__local)
 export const resolverAlerta = remoto('resolverAlerta', resolverAlerta__local)
 export const cambiarAnonimatoRanking = remoto('cambiarAnonimatoRanking', cambiarAnonimatoRanking__local)
+export const cambiarNombre = remoto('cambiarNombre', cambiarNombre__local)
+export const cambiarFotoPerfil = remoto('cambiarFotoPerfil', cambiarFotoPerfil__local)
 export const guardarInstitucion = remoto('guardarInstitucion', guardarInstitucion__local)
 
 /** Implementaciones locales, usadas por el servidor para aplicar las mismas reglas. */
@@ -1608,6 +1633,8 @@ export const accionesLocales = {
   reactivarCategoria: reactivarCategoria__local,
   resolverAlerta: resolverAlerta__local,
   cambiarAnonimatoRanking: cambiarAnonimatoRanking__local,
+  cambiarNombre: cambiarNombre__local,
+  cambiarFotoPerfil: cambiarFotoPerfil__local,
   guardarInstitucion: guardarInstitucion__local,
 }
 export type NombreAccion = keyof typeof accionesLocales

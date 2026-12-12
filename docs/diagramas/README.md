@@ -24,8 +24,8 @@ Generados desde la base de datos real (PostgreSQL 18, migraciones 002–011): 24
 
 | Tabla | Qué guarda |
 |---|---|
-| `institucion` | Universidades participantes y el grupo "Invitados". |
-| `usuario` | Cuentas: estudiante, recolector, aliado o administrador, con su universidad. |
+| `institucion` | Universidades del programa (para el EcoRanking) y el grupo "Invitados" para quien no pertenece a ninguna. |
+| `usuario` | Cuentas: estudiante, recolector, aliado o administrador, con su universidad. La administración crea el correo y la persona lo activa eligiendo su contraseña. |
 | `punto_reciclaje` | Puntos del campus, con su código QR y su estado. |
 | `categoria_residuo` | Materiales (PET, papel y cartón, vidrio, latas, Tetra Pak, otros plásticos). |
 | `categoria_version` | Historial de tarifas por material: cada reciclaje guarda la tarifa vigente al registrarse. |

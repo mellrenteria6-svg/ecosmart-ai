@@ -1,5 +1,8 @@
-// Cálculos de lectura: EcoRanking (RF07/RF21), impacto ambiental (RF22) e insignias.
 import type { Db, RankingsPrecalculados, Usuario } from './types'
+
+export const FACULTADES = ['Ingeniería', 'Ciencias Económicas', 'Ciencias de la Salud', 'Arquitectura y Diseño', 'Ciencias Sociales', 'Educación', 'Personal administrativo']
+
+export const facultadDe = (u: Pick<Usuario, 'institucionId' | 'facultad'>) => (u.institucionId === 'inst-invitados' ? '' : u.facultad.trim())
 
 const DIA = 86_400_000
 
@@ -27,7 +30,6 @@ const usuarioDesconocido = (id: string): Usuario => ({
   verificado: true, bloqueado: false, intentosFallidos: 0, sesionVersion: 0, creadoEn: 0, consentimientoPrivacidad: true,
 })
 
-/** Suma de movimientos de reciclaje por usuario desde una fecha (una sola pasada por el libro). */
 function sumasPorUsuario(db: Db, inicio: number) {
   const sumas = new Map<string, { puntos: number; reciclajes: number; ultimo: number }>()
   for (const m of db.movimientos) {
@@ -41,11 +43,7 @@ function sumasPorUsuario(db: Db, inicio: number) {
   return sumas
 }
 
-/**
- * Suma solo los EcoPoints ganados por reciclaje (no canjes ni ajustes) en el periodo.
- * Desempate: más reciclajes validados y luego quien llegó primero al puntaje (último movimiento más antiguo).
- * En modo base de datos usa el ranking que calculó el servidor (primeros puestos y la fila propia).
- */
+
 export function rankingUsuarios(db: Db, periodo: Periodo, institucionId?: string): FilaRanking[] {
   if (db.rankings) {
     const porId = new Map(db.usuarios.map((u) => [u.id, u]))
@@ -78,6 +76,7 @@ export function rankingUniversidades(db: Db, periodo: Periodo) {
       .filter((x) => x.institucion)
   }
   return db.instituciones
+    .filter((i) => i.id !== 'inst-invitados')
     .map((i) => {
       const filas = rankingUsuarios(db, periodo, i.id)
       return { institucion: i, puntos: filas.reduce((t, f) => t + f.puntos, 0), participantes: filas.length }
@@ -90,15 +89,16 @@ export function rankingFacultades(db: Db, periodo: Periodo, institucionId?: stri
   if (db.rankings) return db.rankings.facultades[claveRanking(periodo, institucionId)] ?? []
   const mapa = new Map<string, { facultad: string; puntos: number; participantes: number }>()
   for (const f of rankingUsuarios(db, periodo, institucionId)) {
-    const actual = mapa.get(f.usuario.facultad) ?? { facultad: f.usuario.facultad, puntos: 0, participantes: 0 }
+    const facultad = facultadDe(f.usuario)
+    if (!facultad) continue
+    const actual = mapa.get(facultad) ?? { facultad, puntos: 0, participantes: 0 }
     actual.puntos += f.puntos
     actual.participantes += 1
-    mapa.set(f.usuario.facultad, actual)
+    mapa.set(facultad, actual)
   }
   return [...mapa.values()].sort((a, b) => b.puntos - a.puntos || b.participantes - a.participantes)
 }
 
-/** Servidor: rankings completos de todos los periodos y alcances (se calculan una vez por versión de la base). */
 export function calcularRankingsCompletos(db: Db) {
   const usuarios: Record<string, FilaRanking[]> = {}
   const facultades: RankingsPrecalculados['facultades'] = {}
@@ -114,11 +114,7 @@ export function calcularRankingsCompletos(db: Db) {
   return { usuarios, facultades, universidades }
 }
 
-/** Servidor: recorta los rankings a los primeros puestos más la fila de quien consulta. */
-/**
- * Lo que recibe cada persona: los primeros puestos y su propia fila, solo de su universidad y de
- * "todas" (las dos opciones que ofrece la pantalla), y la tabla de universidades completa.
- */
+
 export function recortarRankings(completos: ReturnType<typeof calcularRankingsCompletos>, yoId: string | undefined, institucionId?: string, mostrados = 50): RankingsPrecalculados {
   const alcances = new Set(['todas', ...(institucionId ? [institucionId] : [])])
   const sirve = (clave: string) => alcances.has(clave.slice(clave.indexOf('|') + 1))
@@ -135,7 +131,6 @@ export function recortarRankings(completos: ReturnType<typeof calcularRankingsCo
   return { usuarios, facultades, universidades: completos.universidades, mostrados }
 }
 
-// Índice usuario → posición de cada lista completa: evita recorrer 5000 filas en cada consulta
 const posiciones = new WeakMap<FilaRanking[], Map<string, number>>()
 function posicionDe(filas: FilaRanking[], usuarioId: string) {
   let indice = posiciones.get(filas)
@@ -211,6 +206,6 @@ export function insigniasUsuario(db: Db, usuarioId: string): Insignia[] {
     ins('pet', 'Cazador de PET', '20 botellas PET validadas', '🧴', pet, 20),
     ins('multi', 'Multimaterial', 'Recicla 3 categorías distintas', '🎨', categorias.size, 3),
     ins('donante', 'Corazón verde', 'Haz una donación con tus EcoPoints', '💚', donaciones, 1),
-    { id: 'top', nombre: 'Top 3 del mes', descripcion: 'Entra al podio del EcoRanking mensual', icono: '🏆', obtenida: !!posicion && posicion <= 3, progreso: posicion ? `Puesto ${posicion}` : 'Sin puesto' },
+    { id: 'top', nombre: 'Top 3 del EcoRanking', descripcion: 'Entra al podio de los últimos 30 días', icono: '🏆', obtenida: !!posicion && posicion <= 3, progreso: posicion ? `Puesto ${posicion}` : 'Sin puesto' },
   ]
 }

@@ -1,7 +1,3 @@
-// Notificaciones push en el navegador (RF23).
-// - Modo base de datos: suscripción Web Push real; el servidor envía los avisos aunque la app esté cerrada.
-// - Modo demostración: sin servidor, se muestran avisos del navegador mientras la app está abierta.
-// Si el usuario no da permiso, nada se bloquea: los avisos siguen en la sección Notificaciones.
 import { MODO_SERVIDOR, obtenerSnapshot, suscribir } from '../data/store'
 
 export type EstadoPush = 'no-soportado' | 'denegado' | 'activo' | 'inactivo'
@@ -15,7 +11,6 @@ export function soportado() {
 
 export async function registrarServiceWorker() {
   if (!('serviceWorker' in navigator)) return null
-  // BASE_URL: "/" en la PC; "/ecosmart-ai/" en GitHub Pages
   const base = import.meta.env.BASE_URL
   const url = import.meta.env.PROD ? `${base}sw.js` : `${base}sw.js?modo=dev`
   try {
@@ -57,7 +52,6 @@ function escribirLocal(v: boolean) {
     if (v) localStorage.setItem(CLAVE_LOCAL, '1')
     else localStorage.removeItem(CLAVE_LOCAL)
   } catch {
-    // sin almacenamiento: el aviso solo dura esta visita
   }
 }
 
@@ -71,7 +65,6 @@ export async function estadoActual(): Promise<EstadoPush> {
   return sub ? 'activo' : 'inactivo'
 }
 
-/** Pide permiso y suscribe este dispositivo. */
 export async function activar(): Promise<EstadoPush> {
   if (!soportado()) return 'no-soportado'
   const permiso = await Notification.requestPermission()
@@ -89,7 +82,6 @@ export async function activar(): Promise<EstadoPush> {
   return 'activo'
 }
 
-/** Deja de recibir avisos en este dispositivo (también al cerrar sesión). */
 export async function desactivar(): Promise<EstadoPush> {
   escribirLocal(false)
   if (MODO_SERVIDOR && 'serviceWorker' in navigator) {
@@ -103,7 +95,6 @@ export async function desactivar(): Promise<EstadoPush> {
   return soportado() ? (Notification.permission === 'denied' ? 'denegado' : 'inactivo') : 'no-soportado'
 }
 
-/** Envía un aviso de prueba a este dispositivo. */
 export async function probar() {
   if (!MODO_SERVIDOR) {
     mostrarLocal('EcoSmart AI', '¡Listo! Así te llegarán los avisos de tus reciclajes y canjes.')
@@ -122,7 +113,6 @@ function mostrarLocal(titulo: string, mensaje: string) {
   })
 }
 
-/** Modo demostración: muestra como aviso del navegador cada notificación nueva del usuario. */
 export function vigilarAvisosLocales() {
   if (MODO_SERVIDOR || typeof window === 'undefined') return () => {}
   let vistas = new Set(obtenerSnapshot().db.notificaciones.map((n) => n.id))

@@ -6,8 +6,9 @@ import { Shell } from './components/Shell'
 import { Vacio } from './components/ui'
 import { navegar, useRuta } from './lib/router'
 import { vigilarAvisosLocales } from './lib/push'
+import { precargarIa } from './lib/ia'
 import { Portada } from './pages/Portada'
-import { BandejaCorreo, Ingresar, Recuperar, Registro, Verificar } from './pages/Acceso'
+import { BandejaCorreo, Ingresar, Recuperar, Registro } from './pages/Acceso'
 import { AvisoPrivacidad, Catalogo, Historial, InicioUsuario, MisCanjes, Notificaciones, Perfil, PuntosCampus } from './pages/Usuario'
 import { Reciclar } from './pages/Reciclar'
 import { LotesCerrados, PendientesPunto, PuntosRecolector, RevisionIndividual } from './pages/Recolector'
@@ -18,11 +19,16 @@ import { ResumenAliado, AdminAlertas, AdminDominios, AdminInstituciones, AdminCa
 const INICIO_ROL: Record<Rol, string> = { usuario: '/app', recolector: '/rec', admin: '/admin', aliado: '/aliado' }
 
 function Redirigir({ a }: { a: string }) {
-  useEffect(() => navegar(a), [a])
+  useEffect(() => navegar(a, { reemplazar: true }), [a])
   return null
 }
 
 function PaginaUsuario({ u, partes, query }: { u: Usuario; partes: string[]; query: URLSearchParams }) {
+  // La IA se prepara en segundo plano apenas entra el estudiante, así al reciclar ya está lista
+  useEffect(() => {
+    const t = setTimeout(precargarIa, 1500)
+    return () => clearTimeout(t)
+  }, [])
   switch (partes[1]) {
     case undefined:
       return <InicioUsuario usuario={u} />
@@ -118,8 +124,6 @@ export default function App() {
       return u ? <Redirigir a={INICIO_ROL[u.rol]} /> : <Ingresar />
     case '/registro':
       return <Registro />
-    case '/verificar':
-      return <Verificar />
     case '/recuperar':
       return <Recuperar />
     case '/restablecer':

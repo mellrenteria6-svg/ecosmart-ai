@@ -1,6 +1,5 @@
 import type { CategoriaResiduo, Db, Institucion, Reciclaje, MovimientoPuntos } from './types'
 
-// Datos de demostración. Contraseña de todas las cuentas demo: EcoSmart2026
 export const DEMO_PASSWORD = 'EcoSmart2026'
 export const DEMO_CUENTAS = [
   { correo: 'estudiante@universidad.edu.ec', rol: 'Usuario' },
@@ -31,16 +30,21 @@ export const CATEGORIAS_SEMILLA: CategoriaResiduo[] = [
   { id: 'cat-pilas', nombre: 'Pilas y baterías', descripcion: 'Pilas AA, AAA y baterías de celular', unidad: 'pila', puntosPorUnidad: 15, minimo: 1, maximo: 10, version: 1, color: '#3d7a5c', activa: true, impacto: { co2Kg: 0, aguaL: 0, energiaKwh: 0 } },
 ]
 
-// Dominios de ejemplo: confirmar con cada universidad antes del piloto.
 export const INSTITUCIONES_SEMILLA: Institucion[] = [
   { id: 'inst-demo', nombre: 'Universidad Demo', siglas: 'DEMO', dominios: ['universidad.edu.ec'], activa: true },
   { id: 'inst-espol', nombre: 'Escuela Superior Politécnica del Litoral', siglas: 'ESPOL', dominios: ['espol.edu.ec'], activa: true },
   { id: 'inst-ecotec', nombre: 'Universidad Tecnológica ECOTEC', siglas: 'ECOTEC', dominios: ['ecotec.edu.ec', 'est.ecotec.edu.ec'], activa: true },
   { id: 'inst-ucsg', nombre: 'Universidad Católica de Santiago de Guayaquil', siglas: 'UCSG', dominios: ['ucsg.edu.ec', 'cu.ucsg.edu.ec'], activa: true },
   { id: 'inst-uees', nombre: 'Universidad Espíritu Santo', siglas: 'UEES', dominios: ['uees.edu.ec'], activa: true },
-  // Correos que no son de una universidad participante (desactivarla vuelve a exigir correo universitario)
   { id: 'inst-invitados', nombre: 'Invitados', siglas: 'INVITADOS', dominios: [], activa: true },
 ]
+
+export const DOMINIOS_INTERNOS_SEMILLA = {
+  usuario: 'eco.smart.com',
+  recolector: 'recolector.eco.smart.com',
+  aliado: 'aliado.eco.smart.com',
+  admin: 'administrador.eco.smart.com',
+} as const
 
 export function crearDbSemilla(): Db {
   const ahora = Date.now()
@@ -116,7 +120,7 @@ export function crearDbSemilla(): Db {
       revisionDesdeCantidad: 5,
       horasVencimientoCanje: 72,
       diasRetencionFotos: 90,
-      modeloVersion: 'clip-vit-b32-q8-zs-1.0',
+      modeloVersion: 'clip-vit-b32-q8-sonda-1.2',
       factorImpactoVersion: 'FI-2026.1',
     },
     instituciones: INSTITUCIONES_SEMILLA.map((i) => ({ ...i, dominios: [...i.dominios] })),
@@ -146,6 +150,7 @@ export function crearDbSemilla(): Db {
       { id: 'a-003', recolectorId: 'u-rosa', puntoId: 'p-ingenieria', desde: hoyMas(-10), hasta: hoyMas(80), horario: 'Lun a Sáb, 07:00 a 13:00', activa: true },
       { id: 'a-004', recolectorId: 'u-recolector', puntoId: 'p-deportes', desde: hoyMas(-5), hasta: hoyMas(85), horario: 'Lun a Vie, 08:00 a 16:00', activa: true },
     ],
+    dominiosInternos: { ...DOMINIOS_INTERNOS_SEMILLA },
     lotes: [],
     recompensas: [
       { id: 'rw-cafe', nombre: 'Café americano', descripcion: 'Un café americano en la cafetería principal.', costo: 60, stock: 25, vigenciaDesde: hoyMas(-30), vigenciaHasta: hoyMas(90), responsable: 'Cafetería El Roble', activa: true, emoji: '☕', procedencia: 'Aliado: Cafetería El Roble', tipo: 'beneficio', aliadoId: 'u-aliado' },

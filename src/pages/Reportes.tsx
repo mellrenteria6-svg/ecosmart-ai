@@ -1,4 +1,3 @@
-// Módulo de reportes: 8 reportes con filtros, vista previa y exportación a CSV y PDF.
 import { useEffect, useMemo, useState } from 'react'
 import { hoyIso, useStore } from '../data/store'
 import { REPORTES, ZONA_HORARIA, aCsv } from '../data/reportes'
@@ -36,7 +35,6 @@ export function Reportes({ usuario, reporteId }: { usuario: Usuario; reporteId?:
   }, [])
 
   function exportarPdf() {
-    // El navegador permite "Guardar como PDF" en el diálogo de impresión
     document.body.classList.add('modo-reporte')
     window.print()
   }

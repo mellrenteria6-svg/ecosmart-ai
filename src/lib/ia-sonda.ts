@@ -1,5 +1,3 @@
-
-
 export interface Sonda {
   clases: string[]
   escala: number

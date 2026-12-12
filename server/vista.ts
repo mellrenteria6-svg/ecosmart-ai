@@ -27,6 +27,7 @@ function publico(u: Usuario, mismo: boolean): Usuario {
     creadoEn: u.creadoEn,
     consentimientoPrivacidad: true,
     rankingAnonimo: u.rankingAnonimo,
+    fotoPerfil: anonimo ? '' : u.fotoPerfil,
   }
 }
 

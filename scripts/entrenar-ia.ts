@@ -1,4 +1,3 @@
-
 import { AutoProcessor, CLIPVisionModelWithProjection, RawImage, env } from '@huggingface/transformers'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
@@ -22,7 +21,6 @@ const CATEGORIAS = Object.keys(CLASES).filter((c) => c !== CLASE_NINGUNO)
 const TEXTOS: Textos | null = MODELO.negativas ? { frases: MODELO.frases, negativas: MODELO.negativas } : null
 
 const fotos: { archivo: string; clase: string; huella: string }[] = []
-// La carpeta "ninguno" (fotos que NO son residuos: personas, manos, celulares…) es opcional
 for (const clase of [...CATEGORIAS, CLASE_NINGUNO]) {
   const dir = path.join(carpeta, clase)
   if (!existsSync(dir)) continue
@@ -39,7 +37,6 @@ const omitidas = fotos.filter(conflicto)
 const vistas = new Set<string>()
 const usables = fotos.filter((f) => !conflicto(f) && !vistas.has(f.huella) && vistas.add(f.huella))
 const NEGATIVAS_FOTOS = usables.filter((f) => f.clase === CLASE_NINGUNO).length
-// La sonda aprende "ninguno" solo si hay al menos 3 fotos de cosas no reciclables
 const CLASES_SONDA = NEGATIVAS_FOTOS >= 3 ? [...CATEGORIAS, CLASE_NINGUNO] : CATEGORIAS
 const fotosUsables = CLASES_SONDA.includes(CLASE_NINGUNO) ? usables : usables.filter((f) => f.clase !== CLASE_NINGUNO)
 if (fotosUsables.length < CATEGORIAS.length * 3) {
@@ -57,7 +54,6 @@ for (const f of fotosUsables) {
 }
 
 console.log('Estimando la calidad (dejando una foto fuera cada vez)…')
-// Una foto rechazada como "no reciclable" cuenta como predicción "ninguno"
 const predecir = (v: number[], sonda?: Sonda) => {
   const p = puntuar(v, CLASES, CATEGORIAS, sonda, TEXTOS)
   return p.noReconocido ? CLASE_NINGUNO : p.reales[0].categoriaId

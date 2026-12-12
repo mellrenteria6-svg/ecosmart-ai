@@ -1,4 +1,3 @@
-// U04–U07: escanear punto → foto → clasificación IA → confirmación. Incluye la cola sin conexión (RF30).
 import { useEffect, useRef, useState } from 'react'
 import jsQR from 'jsqr'
 import {
@@ -12,7 +11,7 @@ import {
   useStore,
 } from '../data/store'
 import type { PuntoReciclaje, Reciclaje, Usuario } from '../data/types'
-import { Alerta, Campo, EstadoBadge, useAccion } from '../components/ui'
+import { Alerta, Campo, EntradaNumero, EstadoBadge, useAccion } from '../components/ui'
 import { ChipCategoria } from '../components/Visual'
 import { FotoInvalida, UMBRAL_NITIDEZ, canvasDesdeFuente, procesarCanvas } from '../lib/imagen'
 import type { FotoProcesada } from '../lib/imagen'
@@ -57,7 +56,6 @@ function useCamara(activa: boolean) {
           return
         }
         stream = s
-        // Enfoque y exposición automáticos continuos donde la cámara lo permita
         const pista = s.getVideoTracks()[0]
         const capacidades = (pista.getCapabilities?.() ?? {}) as Record<string, unknown>
         const avanzado: Record<string, string>[] = []
@@ -144,7 +142,7 @@ export function Reciclar({ usuario }: { usuario: Usuario }) {
 
       {topeAlcanzado && paso !== 'listo' && (
         <Alerta tono="warn" titulo="Tope diario alcanzado">
-          Ya registraste {s.db.config.topeDiario} reciclajes hoy. Podrás registrar más mañana.
+          Ya registraste {s.db.config.topeDiario} {s.db.config.topeDiario === 1 ? 'reciclaje' : 'reciclajes'} hoy. Podrás registrar más mañana.
         </Alerta>
       )}
 
@@ -204,13 +202,11 @@ function PasoPunto({ codigoInicial, onPunto }: { codigoInicial: string; onPunto:
     })
   }
 
-  // QR escaneado con la cámara del teléfono: el enlace ya trae el código
   useEffect(() => {
     if (codigoInicial && !intentado.current) {
       intentado.current = true
       validar(codigoInicial)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [codigoInicial])
 
   useEffect(() => {
@@ -237,7 +233,6 @@ function PasoPunto({ codigoInicial, onPunto }: { codigoInicial: string; onPunto:
     }
     raf = requestAnimationFrame(leer)
     return () => cancelAnimationFrame(raf)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [escaneando, lista])
 
 
@@ -339,7 +334,7 @@ function PasoFoto({ punto, onFoto, onVolver }: { punto: PuntoReciclaje; onFoto: 
         <span />
       </button>
       <p className="nota nota-centro"><b>Pon juntos todos los objetos que vas a reciclar</b> para que se vean en la foto.</p>
-      <p className="nota nota-centro">En la Fase 1 solo se aceptan fotos tomadas en este momento: la galería está deshabilitada.</p>
+      <p className="nota nota-centro">Solo se aceptan fotos tomadas en este momento: la galería está deshabilitada.</p>
       {error && <Alerta tono="error">{error}</Alerta>}
 
       {errorCam && <p className="nota nota-centro">Para reciclar hace falta una cámara: prueba desde tu celular.</p>}
@@ -385,10 +380,8 @@ function PasoIa({
     return () => {
       vivo = false
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [foto, intento])
 
-  // La foto no sirve si no es un objeto reciclable o si la IA no pudo analizarla: no se registra
   const bloqueada = !!ia && (ia.noReconocido || ia.respaldo)
   function reintentarAnalisis() {
     reintentarIa()
@@ -398,7 +391,6 @@ function PasoIa({
 
   useEffect(() => {
     if (ia && !ia.noReconocido && !ia.respaldo && !categoria) {
-      // Si el punto no acepta lo que vio la IA, se preselecciona la mejor opción que sí acepta
       const candidatos = [ia.categoriaId, ...ia.alternativas.map((a) => a.categoriaId)]
       const elegida = candidatos.find((id) => punto.categorias.includes(id)) ?? punto.categorias[0]
       setCategoria(elegida)
@@ -461,6 +453,7 @@ function PasoIa({
             <h2 className="ia-cat">No se pudo analizar la foto</h2>
             <Alerta tono="error" titulo="La IA no está disponible en este momento">
               {ia.error} No se puede registrar sin que la IA revise la foto.
+              {ia.detalle && <small className="nota" style={{ display: 'block', marginTop: 6 }}>Detalle técnico: {ia.detalle}</small>}
             </Alerta>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
               <button type="button" className="btn btn-primario" onClick={reintentarAnalisis}>Reintentar análisis</button>
@@ -544,7 +537,7 @@ function PasoIa({
             {(id, d) => (
               <div className="contador">
                 <button type="button" className="btn-icono" aria-label="Disminuir" onClick={() => setCantidad((n) => Math.max(cat.minimo, +(n - (cat.unidad === 'kg' ? 0.5 : 1)).toFixed(1)))}>−</button>
-                <input id={id} aria-describedby={d} className="input input-num" type="number" step={cat.unidad === 'kg' ? 0.5 : 1} min={cat.minimo} max={cat.maximo} value={cantidad} onChange={(e) => setCantidad(Number(e.target.value))} />
+                <EntradaNumero id={id} aria-describedby={d} className="input input-num" step={cat.unidad === 'kg' ? 0.5 : 1} min={cat.minimo} max={cat.maximo} valor={cantidad} onValor={(n) => setCantidad(n)} />
                 <button type="button" className="btn-icono" aria-label="Aumentar" onClick={() => setCantidad((n) => Math.min(cat.maximo, +(n + (cat.unidad === 'kg' ? 0.5 : 1)).toFixed(1)))}>+</button>
               </div>
             )}

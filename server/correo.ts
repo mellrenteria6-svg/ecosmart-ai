@@ -5,6 +5,7 @@
 // correo falla se reintenta. Sin SMTP configurado (server/.env) no hace nada.
 import nodemailer from 'nodemailer'
 import { pool } from './db'
+import { esCorreoFicticio } from '../src/data/cuentas-demo'
 
 export interface Transporte {
   sendMail(m: { from: string; to: string; subject: string; text: string; html: string }): Promise<unknown>
@@ -44,10 +45,10 @@ export function destinoDemostracion(): string | null {
 /** Dominios sin buzón real (cuentas de demostración): sus correos quedan solo en la bandeja simulada. */
 const dominiosSinEnvio = () => (process.env.CORREO_NO_ENVIAR ?? 'universidad.edu.ec').split(',').map((d) => d.trim().toLowerCase()).filter(Boolean)
 
-/** ¿Es una cuenta de demostración (sin buzón real)? */
-export const esCorreoDeDemostracion = (para: string) => dominiosSinEnvio().some((d) => para.toLowerCase().endsWith('@' + d))
+/** ¿Es una cuenta de demostración (sin buzón real)? Sus correos solo quedan en la bandeja simulada. */
+export const esCorreoDeDemostracion = (para: string) => esCorreoFicticio(para) || dominiosSinEnvio().some((d) => para.toLowerCase().endsWith('@' + d))
 
-/** Los enlaces se guardan como ruta de la app ("#/verificar?token=…"); en el correo van completos. */
+/** Los enlaces se guardan como ruta de la app ("#/recuperar?…"); en el correo van completos. */
 export function enlaceCompleto(enlace: string) {
   if (/^https?:\/\//.test(enlace)) return enlace
   const base = (process.env.URL_PUBLICA ?? 'http://localhost:5173/').replace(/\/*$/, '/')
@@ -103,11 +104,16 @@ async function vuelta(): Promise<number> {
           .catch(() => [] as string[]),
       )
       for (const fila of rows) {
-        // Cuentas de demostración e internas: el correo va al buzón del proyecto, indicando para quién era
-        const demo = esCorreoDeDemostracion(fila.para) || internos.has(fila.para.toLowerCase().split('@')[1])
+        // Cuentas ficticias: no se envían, se leen en la bandeja simulada de la página
+        if (esCorreoDeDemostracion(fila.para)) {
+          await c.query("UPDATE correo_simulado SET enviado_en = now(), error = 'Cuenta de demostración: solo bandeja simulada' WHERE id = $1", [fila.id])
+          continue
+        }
+        // Cuentas internas reales (sin buzón propio): el correo va al buzón del proyecto, indicando para quién era
+        const demo = internos.has(fila.para.toLowerCase().split('@')[1])
         const destino = demo ? destinoDemostracion() : fila.para
         if (!destino) {
-          await c.query("UPDATE correo_simulado SET enviado_en = now(), error = 'Cuenta de demostración sin buzón configurado: solo bandeja simulada' WHERE id = $1", [fila.id])
+          await c.query("UPDATE correo_simulado SET enviado_en = now(), error = 'Cuenta interna sin buzón configurado: solo bandeja simulada' WHERE id = $1", [fila.id])
           continue
         }
         const mensaje = armarCorreo(demo ? { ...fila, asunto: `[${fila.para}] ${fila.asunto}`, cuerpo: `(Para la cuenta ${fila.para}, que no tiene buzón propio) ${fila.cuerpo}` } : fila)

@@ -51,7 +51,7 @@ const PASOS = [
 const ROLES = [
   { nombre: 'Estudiante', texto: 'Recicla, junta EcoPoints y los canjea por recompensas.', color: 'var(--moss)' },
   { nombre: 'Recolector', texto: 'Revisa los reciclajes de sus puntos y los valida.', color: 'var(--info)' },
-  { nombre: 'Administrador', texto: 'Gestiona usuarios, puntos, recompensas y reportes.', color: 'var(--accent)' },
+  { nombre: 'Administrador', texto: 'Crea los correos para entrar y gestiona puntos, recompensas y reportes.', color: 'var(--accent)' },
   { nombre: 'Aliado', texto: 'Ofrece recompensas y entrega los canjes.', color: 'var(--warn)' },
 ]
 

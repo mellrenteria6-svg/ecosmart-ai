@@ -1,4 +1,3 @@
-
 import { useSyncExternalStore } from 'react'
 import EMBEDDINGS from './ia-embeddings.json'
 import type { CategoriaResiduo } from '../data/types'
@@ -20,12 +19,10 @@ export interface ResultadoIa {
   confianza: number
   version: string
   alternativas: { categoriaId: string; confianza: number }[]
-  /** La foto no muestra un objeto reciclable: no se puede registrar. */
   noReconocido: boolean
-  /** La IA no pudo analizar la foto (no cargó o falló): no se adivina, no se puede registrar. */
   respaldo: boolean
-  /** Motivo en palabras simples cuando respaldo es true. */
   error?: string
+  detalle?: string
   ms: number
 }
 
@@ -143,8 +140,8 @@ export async function clasificar(foto: FotoProcesada, categorias: CategoriaResid
       ms: Math.round(performance.now() - t0),
     }
   } catch (e) {
-    // Antes se adivinaba por el color y casi todo salía "lata". Ahora, sin IA no hay resultado.
     const mensaje = e instanceof Error ? e.message : String(e)
-    return { categoriaId: '', confianza: 0, version: VERSION_MODELO, alternativas: [], noReconocido: false, respaldo: true, error: explicarErrorIa(mensaje), ms: Math.round(performance.now() - t0) }
+    console.error('[IA] No se pudo analizar la foto:', e)
+    return { categoriaId: '', confianza: 0, version: VERSION_MODELO, alternativas: [], noReconocido: false, respaldo: true, error: explicarErrorIa(mensaje), detalle: mensaje, ms: Math.round(performance.now() - t0) }
   }
 }

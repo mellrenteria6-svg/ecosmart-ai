@@ -1,4 +1,3 @@
-// RF23 – Activar o desactivar los avisos push en este dispositivo
 import { useEffect, useState } from 'react'
 import { MODO_SERVIDOR } from '../data/store'
 import { activar, desactivar, estadoActual, probar } from '../lib/push'

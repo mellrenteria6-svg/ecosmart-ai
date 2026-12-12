@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import {
   INSTITUCION_INVITADOS,
+  institucionPorCorreo,
   actualizarCategoria,
   actualizarConfig,
   buscarCanje,
@@ -11,7 +12,6 @@ import {
   crearCuentaInterna,
   guardarDominiosInternos,
   obtenerDominiosInternos,
-  MODO_SERVIDOR,
   crearAsignacion,
   desactivarAsignacion,
   entregarCanje,
@@ -30,8 +30,11 @@ import {
 } from '../data/store'
 import type { DominiosInternos } from '../data/store'
 import type { AlertaFraude, Canje, CategoriaResiduo, EstadoPunto, Institucion, PuntoReciclaje, Recompensa, Rol, Usuario } from '../data/types'
-import { Alerta, Badge, Campo, Encabezado, EstadoBadge, Modal, Stat, Vacio, useAccion } from '../components/ui'
+import { Alerta, Badge, Campo, Encabezado, EntradaNumero, EstadoBadge, Modal, Stat, Vacio, useAccion } from '../components/ui'
+import { VERSION_MODELO } from '../lib/ia-puntaje'
 import { ChipCategoria, MapaCampus, Qr, enlaceQr, ImagenReciclaje } from '../components/Visual'
+import { FACULTADES, facultadDe } from '../data/analitica'
+import { Avatar } from '../components/FotoPerfil'
 import { ETIQUETA_CANJE, ETIQUETA_PUNTO, ETIQUETA_RECICLAJE, ETIQUETA_ROL, fmtFecha, fmtFechaHora, fmtNumero, fmtPct, hace } from '../lib/formato'
 
 const DIA = 86_400_000
@@ -130,7 +133,7 @@ export function Dashboard() {
         <section className="bloque">
           <div className="bloque-cab">
             <h2>Precisión de la IA</h2>
-            <small className="mono">{db.config.modeloVersion}</small>
+            <small className="mono">{VERSION_MODELO}</small>
           </div>
           <div className="ia-dash">
             <div className="medidor medidor-lg" style={{ ['--v' as string]: datos.decididos.length ? datos.aciertos / datos.decididos.length : 0 }}>
@@ -304,8 +307,8 @@ export function AdminPuntos({ usuario }: { usuario: Usuario }) {
               </div>
             </fieldset>
             <div className="form-2">
-              <Campo etiqueta="Posición en mapa X (0-100)">{(id) => <input id={id} className="input" type="number" min={0} max={100} value={editando.mapa.x} onChange={(e) => setEditando({ ...editando, mapa: { ...editando.mapa, x: Number(e.target.value) } })} />}</Campo>
-              <Campo etiqueta="Posición en mapa Y (0-100)">{(id) => <input id={id} className="input" type="number" min={0} max={100} value={editando.mapa.y} onChange={(e) => setEditando({ ...editando, mapa: { ...editando.mapa, y: Number(e.target.value) } })} />}</Campo>
+              <Campo etiqueta="Posición en mapa X (0-100)">{(id) => <EntradaNumero id={id} className="input" min={0} max={100} valor={editando.mapa.x} onValor={(n) => setEditando({ ...editando, mapa: { ...editando.mapa, x: n } })} />}</Campo>
+              <Campo etiqueta="Posición en mapa Y (0-100)">{(id) => <EntradaNumero id={id} className="input" min={0} max={100} valor={editando.mapa.y} onValor={(n) => setEditando({ ...editando, mapa: { ...editando.mapa, y: n } })} />}</Campo>
             </div>
             <label className="check">
               <input type="checkbox" checked={editando.visible} onChange={(e) => setEditando({ ...editando, visible: e.target.checked })} />
@@ -482,10 +485,10 @@ export function AdminCategorias({ usuario }: { usuario: Usuario }) {
             if (ok) setOkCfg(true)
           }}
         >
-          <Campo etiqueta="Tope diario por usuario">{(id) => <input id={id} className="input" type="number" min={1} value={cfg.topeDiario} onChange={(e) => setCfg({ ...cfg, topeDiario: Number(e.target.value) })} />}</Campo>
-          <Campo etiqueta="Umbral de confianza IA (%)">{(id) => <input id={id} className="input" type="number" min={1} max={99} value={Math.round(cfg.umbralConfianza * 100)} onChange={(e) => setCfg({ ...cfg, umbralConfianza: Number(e.target.value) / 100 })} />}</Campo>
-          <Campo etiqueta="Revisar con la foto si reporta más de (unidades)">{(id) => <input id={id} className="input" type="number" min={1} step={1} value={cfg.revisionDesdeCantidad ?? 5} onChange={(e) => setCfg({ ...cfg, revisionDesdeCantidad: Number(e.target.value) })} />}</Campo>
-          <Campo etiqueta="Vencimiento de canje (horas)">{(id) => <input id={id} className="input" type="number" min={1} value={cfg.horasVencimientoCanje} onChange={(e) => setCfg({ ...cfg, horasVencimientoCanje: Number(e.target.value) })} />}</Campo>
+          <Campo etiqueta="Tope diario por usuario">{(id) => <EntradaNumero id={id} className="input" min={1} valor={cfg.topeDiario} onValor={(n) => setCfg({ ...cfg, topeDiario: n })} />}</Campo>
+          <Campo etiqueta="Umbral de confianza IA (%)">{(id) => <EntradaNumero id={id} className="input" min={1} max={99} valor={Math.round(cfg.umbralConfianza * 100)} onValor={(n) => setCfg({ ...cfg, umbralConfianza: n / 100 })} />}</Campo>
+          <Campo etiqueta="Revisar con la foto si reporta más de (unidades)">{(id) => <EntradaNumero id={id} className="input" min={1} step={1} valor={cfg.revisionDesdeCantidad ?? 5} onValor={(n) => setCfg({ ...cfg, revisionDesdeCantidad: n })} />}</Campo>
+          <Campo etiqueta="Vencimiento de canje (horas)">{(id) => <EntradaNumero id={id} className="input" min={1} valor={cfg.horasVencimientoCanje} onValor={(n) => setCfg({ ...cfg, horasVencimientoCanje: n })} />}</Campo>
           <div className="form-grid-fin">
             <button className="btn btn-tinta">Guardar parámetros</button>
             {okCfg && <span className="txt-ok">Guardado y auditado</span>}
@@ -518,11 +521,11 @@ export function AdminCategorias({ usuario }: { usuario: Usuario }) {
             </Campo>
             <div className="form-2">
               <Campo etiqueta="Unidad de medida">{(id) => <input id={id} className="input" value={nueva.unidad} onChange={(e) => setNueva({ ...nueva, unidad: e.target.value })} />}</Campo>
-              <Campo etiqueta="Puntos por unidad">{(id) => <input id={id} className="input" type="number" step="0.5" value={nueva.puntosPorUnidad} onChange={(e) => setNueva({ ...nueva, puntosPorUnidad: Number(e.target.value) })} />}</Campo>
+              <Campo etiqueta="Puntos por unidad">{(id) => <EntradaNumero id={id} className="input" step="0.5" valor={nueva.puntosPorUnidad} onValor={(n) => setNueva({ ...nueva, puntosPorUnidad: n })} />}</Campo>
             </div>
             <div className="form-2">
-              <Campo etiqueta="Mínimo por registro">{(id) => <input id={id} className="input" type="number" step="0.5" value={nueva.minimo} onChange={(e) => setNueva({ ...nueva, minimo: Number(e.target.value) })} />}</Campo>
-              <Campo etiqueta="Máximo por registro">{(id) => <input id={id} className="input" type="number" step="0.5" value={nueva.maximo} onChange={(e) => setNueva({ ...nueva, maximo: Number(e.target.value) })} />}</Campo>
+              <Campo etiqueta="Mínimo por registro">{(id) => <EntradaNumero id={id} className="input" step="0.5" valor={nueva.minimo} onValor={(n) => setNueva({ ...nueva, minimo: n })} />}</Campo>
+              <Campo etiqueta="Máximo por registro">{(id) => <EntradaNumero id={id} className="input" step="0.5" valor={nueva.maximo} onValor={(n) => setNueva({ ...nueva, maximo: n })} />}</Campo>
             </div>
             <Alerta tono="info">
               La IA aún no conoce esta categoría: el usuario podrá elegirla a mano y su registro irá a revisión del recolector hasta que se entrene el modelo.
@@ -547,10 +550,10 @@ export function AdminCategorias({ usuario }: { usuario: Usuario }) {
               {(id, d) => <input id={id} aria-describedby={d} className="input" value={sel.descripcion ?? ''} onChange={(e) => setSel({ ...sel, descripcion: e.target.value })} />}
             </Campo>
             <Campo etiqueta="Unidad de medida">{(id) => <input id={id} className="input" value={sel.unidad} onChange={(e) => setSel({ ...sel, unidad: e.target.value })} />}</Campo>
-            <Campo etiqueta="Puntos por unidad">{(id) => <input id={id} className="input" type="number" step="0.5" value={sel.puntosPorUnidad} onChange={(e) => setSel({ ...sel, puntosPorUnidad: Number(e.target.value) })} />}</Campo>
+            <Campo etiqueta="Puntos por unidad">{(id) => <EntradaNumero id={id} className="input" step="0.5" valor={sel.puntosPorUnidad} onValor={(n) => setSel({ ...sel, puntosPorUnidad: n })} />}</Campo>
             <div className="form-2">
-              <Campo etiqueta="Mínimo">{(id) => <input id={id} className="input" type="number" step="0.5" value={sel.minimo} onChange={(e) => setSel({ ...sel, minimo: Number(e.target.value) })} />}</Campo>
-              <Campo etiqueta="Máximo">{(id) => <input id={id} className="input" type="number" step="0.5" value={sel.maximo} onChange={(e) => setSel({ ...sel, maximo: Number(e.target.value) })} />}</Campo>
+              <Campo etiqueta="Mínimo">{(id) => <EntradaNumero id={id} className="input" step="0.5" valor={sel.minimo} onValor={(n) => setSel({ ...sel, minimo: n })} />}</Campo>
+              <Campo etiqueta="Máximo">{(id) => <EntradaNumero id={id} className="input" step="0.5" valor={sel.maximo} onValor={(n) => setSel({ ...sel, maximo: n })} />}</Campo>
             </div>
             <Alerta tono="info">Se creará la versión v{sel.version + 1}. Los registros existentes conservan la tarifa con la que se crearon.</Alerta>
             {error && <Alerta tono="error">{error}</Alerta>}
@@ -659,8 +662,8 @@ export function AdminRecompensas({ usuario }: { usuario: Usuario }) {
               <Campo etiqueta="Procedencia">{(id) => <input id={id} className="input" value={ed.procedencia} onChange={(e) => setEd({ ...ed, procedencia: e.target.value })} />}</Campo>
             </div>}
             <div className="form-2">
-              <Campo etiqueta="Costo (EcoPoints)">{(id) => <input id={id} className="input" type="number" value={ed.costo} onChange={(e) => setEd({ ...ed, costo: Number(e.target.value) })} />}</Campo>
-              <Campo etiqueta="Stock">{(id) => <input id={id} className="input" type="number" value={ed.stock} onChange={(e) => setEd({ ...ed, stock: Number(e.target.value) })} />}</Campo>
+              <Campo etiqueta="Costo (EcoPoints)">{(id) => <EntradaNumero id={id} className="input" valor={ed.costo} onValor={(n) => setEd({ ...ed, costo: n })} />}</Campo>
+              <Campo etiqueta="Stock">{(id) => <EntradaNumero id={id} className="input" valor={ed.stock} onValor={(n) => setEd({ ...ed, stock: n })} />}</Campo>
             </div>
             <div className="form-2">
               <Campo etiqueta="Vigente desde">{(id) => <input id={id} className="input" type="date" value={ed.vigenciaDesde} onChange={(e) => setEd({ ...ed, vigenciaDesde: e.target.value })} />}</Campo>
@@ -801,13 +804,11 @@ export function AdminUsuarios({ usuario }: { usuario: Usuario }) {
     <div className="pagina">
       <Encabezado
         titulo="Usuarios"
-        descripcion="Bloquear una cuenta revoca sus sesiones sin borrar el historial."
+        descripcion="Cualquier persona puede registrarse como invitada con su correo. Los correos de estudiantes de una universidad y del personal (recolectores, aliados y administradores) los crea la administración aquí. Bloquear una cuenta revoca sus sesiones sin borrar el historial."
         acciones={
-          MODO_SERVIDOR && (
-            <button type="button" className="btn btn-tinta" onClick={() => setCreando(true)}>
-              + Crear cuenta
-            </button>
-          )
+          <button type="button" className="btn btn-tinta" onClick={() => setCreando(true)}>
+            + Crear cuenta
+          </button>
         }
       />
       {creando && <CrearCuentaInterna onCerrar={() => setCreando(false)} />}
@@ -829,9 +830,14 @@ export function AdminUsuarios({ usuario }: { usuario: Usuario }) {
             {lista.map((x) => (
               <tr key={x.id}>
                 <td>
-                  <b>{x.nombre}</b>
-                  <br />
-                  <small className="txt-muted">{x.correo}</small>
+                  <div className="persona-celda">
+                    <Avatar usuario={x} />
+                    <div>
+                      <b>{x.nombre}</b>
+                      <br />
+                      <small className="txt-muted">{x.correo}</small>
+                    </div>
+                  </div>
                 </td>
                 <td>{nombreInstitucion(db, x.institucionId)}</td>
                 <td>{ETIQUETA_ROL[x.rol]}</td>
@@ -850,7 +856,10 @@ export function AdminUsuarios({ usuario }: { usuario: Usuario }) {
       <Modal abierto={!!u} titulo={u?.nombre ?? ''} onCerrar={() => setSel(null)}>
         {u && (
           <div className="form">
-            <p className="nota">{u.correo} · {u.facultad}</p>
+            <div className="persona-celda">
+              <Avatar usuario={u} grande />
+              <p className="nota">{u.correo}{facultadDe(u) && ` · ${facultadDe(u)}`}</p>
+            </div>
             {error && <Alerta tono="error">{error}</Alerta>}
             <Campo etiqueta="Rol" ayuda="Cambiar el rol revoca las sesiones abiertas del usuario.">
               {(id, d) => (
@@ -876,7 +885,7 @@ export function AdminUsuarios({ usuario }: { usuario: Usuario }) {
                 <legend>Ajuste de EcoPoints</legend>
                 <p className="nota">Saldo actual: {fmtNumero(saldoConfirmado(db, u.id))} pts. El ajuste se agrega al libro; no modifica movimientos anteriores.</p>
                 <div className="form-linea">
-                  <input className="input input-num" type="number" value={ajuste.puntos} onChange={(e) => setAjuste({ ...ajuste, puntos: Number(e.target.value) })} aria-label="Puntos del ajuste" />
+                  <EntradaNumero className="input input-num" valor={ajuste.puntos} onValor={(n) => setAjuste({ ...ajuste, puntos: n })} aria-label="Puntos del ajuste" />
                   <input className="input" placeholder="Motivo del ajuste" value={ajuste.motivo} onChange={(e) => setAjuste({ ...ajuste, motivo: e.target.value })} aria-label="Motivo del ajuste" />
                   <button type="button" className="btn btn-tinta" onClick={async () => { const ok = await ejecutar(async () => { await crearAjuste(usuario.id, u.id, ajuste.puntos, ajuste.motivo); return true }); if (ok) setAjuste({ puntos: 0, motivo: '' }) }}>Aplicar</button>
                 </div>
@@ -942,7 +951,7 @@ export function AdminInstituciones({ usuario }: { usuario: Usuario }) {
     <div className="pagina">
       <Encabezado
         titulo="Universidades"
-        descripcion="Solo pueden registrarse correos de estos dominios. Cada persona queda asignada a su universidad según su correo."
+        descripcion="Universidades del programa, para el EcoRanking. Los correos con el dominio de una universidad solo entran si la administración los creó."
         acciones={
           <button type="button" className="btn btn-tinta" onClick={() => { setError(null); setEd({ nombre: '', siglas: '', dominiosTexto: '', activa: true }) }}>
             + Agregar universidad
@@ -996,10 +1005,10 @@ export function AdminInstituciones({ usuario }: { usuario: Usuario }) {
             <Campo etiqueta="Nombre">{(id) => <input id={id} className="input" value={ed.nombre} onChange={(e) => setEd({ ...ed, nombre: e.target.value })} placeholder="Escuela Superior Politécnica del Litoral" required />}</Campo>
             <Campo etiqueta="Siglas">{(id) => <input id={id} className="input" value={ed.siglas} onChange={(e) => setEd({ ...ed, siglas: e.target.value })} placeholder="ESPOL" required />}</Campo>
             {ed.id === INSTITUCION_INVITADOS ? (
-              <p className="nota">Invitados no tiene dominios: recibe a quien se registra con un correo que no es de ninguna universidad. Desactívala para aceptar solo correos universitarios.</p>
+              <p className="nota">Invitados agrupa a las personas que no pertenecen a ninguna universidad.</p>
             ) : (
-              <Campo etiqueta="Dominios de correo" ayuda="Separa con comas. Incluye el de estudiantes y el de personal si son distintos, por ejemplo: ucsg.edu.ec, cu.ucsg.edu.ec">
-                {(id, d) => <input id={id} aria-describedby={d} className="input input-mono" value={ed.dominiosTexto} onChange={(e) => setEd({ ...ed, dominiosTexto: e.target.value })} placeholder="espol.edu.ec" required />}
+              <Campo etiqueta="Dominios de correo (opcional)" ayuda="Los correos con estos dominios solo pueden registrarse si la administración los creó. Separa con comas, por ejemplo: ucsg.edu.ec">
+                {(id, d) => <input id={id} aria-describedby={d} className="input input-mono" value={ed.dominiosTexto} onChange={(e) => setEd({ ...ed, dominiosTexto: e.target.value })} placeholder="espol.edu.ec" />}
               </Campo>
             )}
             <label className="check">
@@ -1221,6 +1230,13 @@ function CrearCuentaInterna({ onCerrar }: { onCerrar: () => void }) {
   const [copiado, setCopiado] = useState('')
   const { error, cargando, ejecutar } = useAccion()
   const universidades = db.instituciones.filter((i) => i.activa)
+  const esEstudiante = f.rol === 'usuario'
+  // Estudiantes: la universidad la decide el dominio del correo; los demás roles la eligen
+  const correoVista = f.usuario.includes('@') ? f.usuario : f.usuario && `${f.usuario}@${dominios?.usuario ?? ''}`
+  const uniPorCorreo = esEstudiante ? institucionPorCorreo(db, correoVista) : undefined
+  const institucionId = esEstudiante ? (uniPorCorreo?.id ?? INSTITUCION_INVITADOS) : f.institucionId
+  const conFacultad = institucionId !== INSTITUCION_INVITADOS
+  const esInterno = (correo: string) => Object.values(dominios ?? {}).includes(correo.split('@')[1] ?? '')
   const copiar = (texto: string, que: string) => {
     void navigator.clipboard?.writeText(texto).then(() => setCopiado(que))
   }
@@ -1230,7 +1246,7 @@ function CrearCuentaInterna({ onCerrar }: { onCerrar: () => void }) {
       {creada ? (
         <div className="form">
           <Alerta tono="ok">
-            Pásale este correo a la persona. Ella entra a <b>Regístrate</b>, lo escribe, pone su nombre y <b>su propia contraseña</b>, y queda lista.
+            Pásale este correo a la persona. Ella entra a <b>Crear cuenta</b>, lo escribe, pone su nombre y <b>su propia contraseña</b>, y queda lista.
           </Alerta>
           <Campo etiqueta="Correo">
             {(id) => (
@@ -1240,7 +1256,7 @@ function CrearCuentaInterna({ onCerrar }: { onCerrar: () => void }) {
               </div>
             )}
           </Campo>
-          <p className="nota">Este correo no tiene buzón: si la persona cambia su contraseña, el código llega al correo del proyecto con el asunto [{creada.correo}].</p>
+          {esInterno(creada.correo) && <p className="nota">Este correo no tiene buzón: si la persona cambia su contraseña, el código llega al correo del proyecto con el asunto [{creada.correo}].</p>}
           <button type="button" className="btn btn-tinta btn-bloque" onClick={onCerrar}>Listo</button>
         </div>
       ) : (
@@ -1248,7 +1264,7 @@ function CrearCuentaInterna({ onCerrar }: { onCerrar: () => void }) {
           className="form"
           onSubmit={async (e: FormEvent) => {
             e.preventDefault()
-            const r = await ejecutar(() => crearCuentaInterna(f))
+            const r = await ejecutar(() => crearCuentaInterna({ ...f, institucionId, facultad: conFacultad ? f.facultad : '' }))
             if (r) setCreada(r)
           }}
         >
@@ -1263,24 +1279,54 @@ function CrearCuentaInterna({ onCerrar }: { onCerrar: () => void }) {
               </select>
             )}
           </Campo>
-          <Campo etiqueta="Correo" ayuda="Solo letras, números, punto o guion. El dominio depende del rol.">
+          <Campo
+            etiqueta="Correo"
+            ayuda={
+              esEstudiante
+                ? 'Escribe el correo completo de la persona. Si es de una universidad del programa (por ejemplo @espol.edu.ec), se le asigna esa universidad; si no, queda en Invitados.'
+                : 'Solo letras, números, punto o guion. El dominio depende del rol.'
+            }
+          >
             {(id, d) => (
               <div className="campo-correo-interno">
-                <input id={id} aria-describedby={d} className="input input-tecnico" value={f.usuario} onChange={(e) => setF({ ...f, usuario: e.target.value.toLowerCase().replace(/\s/g, '') })} placeholder="juan.perez" autoComplete="off" required />
-                <span className="campo-correo-dominio">@{dominios?.[f.rol] ?? '…'}</span>
+                <input id={id} aria-describedby={d} className="input input-tecnico" value={f.usuario} onChange={(e) => setF({ ...f, usuario: e.target.value.toLowerCase().replace(/\s/g, '') })} placeholder={esEstudiante ? 'juan.perez@espol.edu.ec' : 'juan.perez'} autoComplete="off" required />
+                {!(esEstudiante && f.usuario.includes('@')) && <span className="campo-correo-dominio">@{dominios?.[f.rol] ?? '…'}</span>}
               </div>
             )}
           </Campo>
-          <Campo etiqueta="Universidad" ayuda="Para el EcoRanking. Si no pertenece a ninguna, déjalo en Invitados.">
-            {(id, d) => (
-              <select id={id} aria-describedby={d} className="input" value={f.institucionId} onChange={(e) => setF({ ...f, institucionId: e.target.value })}>
-                {universidades.map((i) => (
-                  <option key={i.id} value={i.id}>{i.nombre}</option>
-                ))}
-              </select>
-            )}
-          </Campo>
-          <Campo etiqueta="Facultad o área (opcional)">{(id) => <input id={id} className="input" value={f.facultad} onChange={(e) => setF({ ...f, facultad: e.target.value })} />}</Campo>
+          {esEstudiante ? (
+            f.usuario && (
+              <Alerta tono={uniPorCorreo ? 'ok' : 'info'}>
+                {uniPorCorreo ? (
+                  <>Universidad: <b>{uniPorCorreo.nombre}</b> (reconocida por el dominio del correo).</>
+                ) : (
+                  <>Queda en <b>Invitados</b>: el dominio no es de una universidad del programa, así que no lleva facultad.</>
+                )}
+              </Alerta>
+            )
+          ) : (
+            <Campo etiqueta="Universidad" ayuda="Para el EcoRanking. Si no pertenece a ninguna, déjalo en Invitados.">
+              {(id, d) => (
+                <select id={id} aria-describedby={d} className="input" value={f.institucionId} onChange={(e) => setF({ ...f, institucionId: e.target.value })}>
+                  {universidades.map((i) => (
+                    <option key={i.id} value={i.id}>{i.nombre}</option>
+                  ))}
+                </select>
+              )}
+            </Campo>
+          )}
+          {conFacultad && (
+            <Campo etiqueta="Facultad">
+              {(id) => (
+                <select id={id} className="input" value={f.facultad} onChange={(e) => setF({ ...f, facultad: e.target.value })} required={esEstudiante}>
+                  <option value="">Elige la facultad</option>
+                  {FACULTADES.map((x) => (
+                    <option key={x}>{x}</option>
+                  ))}
+                </select>
+              )}
+            </Campo>
+          )}
           <button className="btn btn-tinta btn-bloque" disabled={cargando || !dominios}>Crear cuenta</button>
         </form>
       )}
@@ -1299,11 +1345,9 @@ export function AdminDominios() {
     <div className="pagina">
       <Encabezado
         titulo="Dominios"
-        descripcion="Dominio del correo de las cuentas que crea la administración, según su rol. No aparecen en el registro: nadie puede crearse una cuenta así por su cuenta."
+        descripcion="Dominio del correo que la administración da a cada rol. Estos correos solo pueden registrarse si la administración los creó."
       />
-      {!MODO_SERVIDOR ? (
-        <Alerta tono="info">Disponible en el modo con base de datos.</Alerta>
-      ) : !valores ? (
+      {!valores ? (
         errorCarga ? <Alerta tono="error">{errorCarga}</Alerta> : <p className="nota">Cargando…</p>
       ) : (
         <form

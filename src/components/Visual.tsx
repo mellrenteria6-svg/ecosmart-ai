@@ -4,7 +4,6 @@ import { obtenerSnapshot } from '../data/store'
 import QRCode from 'qrcode'
 import type { PuntoReciclaje } from '../data/types'
 
-/** Imagen QR generada en el navegador. */
 export function Qr({ valor, tamano = 180, etiqueta }: { valor: string; tamano?: number; etiqueta: string }) {
   const [src, setSrc] = useState<string | null>(null)
   useEffect(() => {
@@ -23,7 +22,6 @@ export function enlaceQr(codigo: string) {
   return `${window.location.origin}${window.location.pathname}#/app/reciclar?codigo=${encodeURIComponent(codigo)}`
 }
 
-/** Mapa esquemático del campus con los puntos de reciclaje. */
 export function MapaCampus({ puntos, seleccionado, onSeleccionar }: { puntos: PuntoReciclaje[]; seleccionado?: string; onSeleccionar?: (id: string) => void }) {
   return (
     <div className="mapa">
@@ -72,14 +70,12 @@ const FOTO_ELIMINADA =
     '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240"><rect width="320" height="240" fill="#ebe3d4"/><path d="M130 95h60l8 14h18v60h-112v-60h18z" fill="none" stroke="#9a907f" stroke-width="5"/><path d="M110 70l100 110" stroke="#9a907f" stroke-width="5"/><text x="160" y="212" font-family="sans-serif" font-size="15" fill="#6b6a5e" text-anchor="middle">Foto eliminada (privacidad)</text></svg>',
   )
 
-/** Las fotos se borran por retención o al eliminar la cuenta (RNF05). */
 export const fotoVisible = (foto: string) => foto || FOTO_ELIMINADA
 
 const FOTO_CARGANDO =
   'data:image/svg+xml;charset=utf-8,' +
   encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240"><rect width="320" height="240" fill="#ebe3d4"/><text x="160" y="126" font-family="sans-serif" font-size="15" fill="#626155" text-anchor="middle">Cargando foto…</text></svg>')
 
-// Modo base de datos: las fotos llegan marcadas como "remota" y se piden una por una (RNF02, RNF05)
 const fotosPedidas = new Map<string, Promise<string>>()
 function pedirFoto(id: string) {
   let p = fotosPedidas.get(id)
@@ -90,13 +86,11 @@ function pedirFoto(id: string) {
       .then((d: { foto?: string }) => d.foto || '')
       .catch(() => '')
     fotosPedidas.set(id, p)
-    // Si falló, se puede volver a intentar más tarde
     void p.then((f) => f || fotosPedidas.delete(id))
   }
   return p
 }
 
-/** Foto de un reciclaje: local, borrada por privacidad o pedida al servidor solo cuando se muestra. */
 export function ImagenReciclaje({ reciclaje, ...img }: { reciclaje: { id: string; foto: string } } & ImgHTMLAttributes<HTMLImageElement>) {
   const remota = reciclaje.foto === 'remota'
   const [cargada, setCargada] = useState<{ id: string; src: string } | null>(null)

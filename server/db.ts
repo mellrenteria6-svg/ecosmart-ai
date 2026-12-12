@@ -53,6 +53,7 @@ const filaAUsuario = (r: Fila): Usuario => ({
   consentimientoPrivacidad: r.consentimiento_privacidad as boolean,
   rankingAnonimo: r.ranking_anonimo as boolean,
   eliminadoEn: ms(r.eliminado_en),
+  fotoPerfil: (r.foto_perfil as string | undefined) ?? '',
 })
 
 /** Solo las cuentas: se refrescan antes de cada escritura (el inicio de sesión las modifica fuera del motor). */
@@ -237,6 +238,7 @@ const filaUsuario: Mapeo<Usuario> = (u) => ({
   ranking_anonimo: !!u.rankingAnonimo,
   consentimiento_privacidad: u.consentimientoPrivacidad,
   eliminado_en: fecha(u.eliminadoEn),
+  foto_perfil: u.fotoPerfil ?? '',
 })
 const filaCategoria: Mapeo<CategoriaResiduo> = (c) => ({
   id: c.id,

@@ -1,8 +1,10 @@
 import { useSyncExternalStore } from 'react'
 import { MODO_SERVIDOR } from '../data/store'
 
+import { esCorreoFicticio } from '../data/cuentas-demo'
+
 export const DOMINIO_DEMO = 'universidad.edu.ec'
-export const esCorreoDemo = (correo: string) => correo.trim().toLowerCase().endsWith('@' + DOMINIO_DEMO)
+export const esCorreoDemo = (correo: string) => esCorreoFicticio(correo)
 
 let estado = { correoReal: false, demoReal: false }
 const oyentes = new Set<() => void>()

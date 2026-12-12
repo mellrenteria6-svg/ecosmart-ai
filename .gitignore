@@ -36,3 +36,5 @@ monitoreo/
 ia/entrenamiento/*/
 
 docs/manual-de-usuario.md
+
+public/ia-local/

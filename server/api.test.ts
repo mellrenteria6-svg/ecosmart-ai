@@ -46,6 +46,15 @@ async function entrar(correo: string, password = 'EcoSmart2026') {
   } else token = r.sesion.token
 }
 
+// Lo que hace la administración al crear una cuenta: el correo queda reservado, sin contraseña conocida
+async function reservar(correo: string, institucionId = 'inst-espol') {
+  await db.query(
+    `INSERT INTO usuario (campus_id, nombre, correo, facultad, rol, password_hash, verificado, consentimiento_privacidad, institucion_id)
+     VALUES (1, $1, $2, 'EcoSmart AI', 'usuario', crypt(gen_random_uuid()::text, gen_salt('bf')), false, false, $3)`,
+    [correo.split('@')[0], correo, institucionId],
+  )
+}
+
 const foto = jpegDePrueba()
 const saldo = (db: { movimientos: { usuarioId: string; puntos: number }[] }, id: string) => db.movimientos.filter((m) => m.usuarioId === id).reduce((t, m) => t + m.puntos, 0)
 
@@ -101,30 +110,26 @@ describe('API sobre PostgreSQL', () => {
     expect((await api('/salud')).postgres).toMatch(/PostgreSQL/)
   })
 
-  it('CP-RF01: registra y entra de inmediato, sin código ni enlace de verificación', async () => {
+  it('CP-RF01: cualquier correo entra como invitado; los de universidad y del personal solo si la administración los creó', async () => {
     expect((await api('/auth/registro', { nombre: 'X', correo: 'no-es-un-correo', facultad: 'F', password: 'Clave2026x', consentimiento: true })).error).toMatch(/correo válido/)
+    // Un correo de universidad que la administración no creó no puede registrarse
+    expect((await api('/auth/registro', { nombre: 'Ana', correo: 'ana.torres@espol.edu.ec', facultad: 'F', password: 'Clave2026x', consentimiento: true })).error).toMatch(/no está habilitado/)
+    // Cualquier otro correo entra como invitado, sin universidad ni facultad
+    const visita = await api('/auth/registro', { nombre: 'Visitante', correo: 'visitante.prueba@gmail.com', facultad: 'Ingeniería', password: 'Clave2026x', consentimiento: true })
+    expect(visita.status).toBe(200)
+    expect((await db.query("SELECT rol, institucion_id, facultad, verificado FROM usuario WHERE correo = 'visitante.prueba@gmail.com'")).rows[0]).toEqual({ rol: 'usuario', institucion_id: 'inst-invitados', facultad: '', verificado: true })
+    expect((await api('/auth/login', { correo: 'visitante.prueba@gmail.com', password: 'Clave2026x' })).tipo).toBe('ok')
+    token = null
+    await reservar('ana.torres@espol.edu.ec')
     const antes = (await db.query('SELECT count(*)::int AS n FROM correo_simulado')).rows[0] as { n: number }
     const r = await api('/auth/registro', { nombre: 'Ana Torres', correo: 'ana.torres@espol.edu.ec', facultad: 'Ingeniería', password: 'Clave2026x', consentimiento: true })
     expect(r.status).toBe(200)
     expect(r.sesion.token).toMatch(/^[\w-]{20,}$/)
     expect(((await db.query('SELECT count(*)::int AS n FROM correo_simulado')).rows[0] as { n: number }).n).toBe(antes.n) // no se envía ningún correo
+    const fila = await db.query("SELECT nombre, institucion_id, verificado FROM usuario WHERE correo = 'ana.torres@espol.edu.ec'")
+    expect(fila.rows[0]).toEqual({ nombre: 'Ana Torres', institucion_id: 'inst-espol', verificado: true })
     expect((await api('/auth/login', { correo: 'ana.torres@espol.edu.ec', password: 'Clave2026x' })).tipo).toBe('ok')
     expect((await api('/auth/registro', { nombre: 'Ana', correo: 'ana.torres@espol.edu.ec', facultad: 'F', password: 'Clave2026x', consentimiento: true })).status).toBe(409)
-  })
-
-  it('CP-RF01: cualquier correo se registra como Invitado y entra de inmediato', async () => {
-    const r = await api('/auth/registro', { nombre: 'Visitante', correo: 'visitante.prueba@gmail.com', facultad: 'Otra', password: 'Clave2026x', consentimiento: true })
-    expect(r.status).toBe(200)
-    const fila = await db.query("SELECT institucion_id, verificado FROM usuario WHERE correo = 'visitante.prueba@gmail.com'")
-    expect(fila.rows[0]).toEqual({ institucion_id: 'inst-invitados', verificado: true })
-    expect((await api('/auth/login', { correo: 'visitante.prueba@gmail.com', password: 'Clave2026x' })).tipo).toBe('ok')
-    // Si la administración desactiva "Invitados", vuelve a exigirse correo universitario
-    await db.query("UPDATE institucion SET activa = false WHERE id = 'inst-invitados'")
-    try {
-      expect((await api('/auth/registro', { nombre: 'Otro', correo: 'otro.visitante@gmail.com', facultad: 'Otra', password: 'Clave2026x', consentimiento: true })).error).toMatch(/universidad participante/)
-    } finally {
-      await db.query("UPDATE institucion SET activa = true WHERE id = 'inst-invitados'")
-    }
   })
 
   it('CP-RNF04: no envía contraseñas y cada rol ve solo lo suyo', async () => {
@@ -134,6 +139,26 @@ describe('API sobre PostgreSQL', () => {
     expect(e.db.usuarios.every((u: { passwordHash: string }) => !u.passwordHash)).toBe(true)
     expect(e.db.auditoria).toHaveLength(0)
     expect((await api('/accion/crearAjuste', { args: ['x', ana, 500, 'trampa'] })).error).toMatch(/permiso/)
+    // Cambia su propio nombre (el id que mande el navegador se ignora)
+    expect((await api('/accion/cambiarNombre', { args: ['otro-id', 'Ana María Torres'] })).resultado).toBe('Ana María Torres')
+    expect((await db.query("SELECT nombre FROM usuario WHERE correo = 'ana.torres@espol.edu.ec'")).rows[0].nombre).toBe('Ana María Torres')
+    await api('/accion/cambiarNombre', { args: ['x', 'Ana Torres'] })
+    // Foto de perfil: se guarda en PostgreSQL y se puede quitar
+    const foto = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ=='
+    expect((await api('/accion/cambiarFotoPerfil', { args: ['x', foto] })).resultado).toBe(foto)
+    expect((await db.query("SELECT foto_perfil FROM usuario WHERE correo = 'ana.torres@espol.edu.ec'")).rows[0].foto_perfil).toBe(foto)
+    await api('/accion/cambiarFotoPerfil', { args: ['x', ''] })
+    // Cambiar la contraseña desde el perfil: pide la actual; las demás sesiones se cierran
+    const otraSesion = token
+    expect(await api('/auth/cambiar-password', { actual: 'Equivocada1', nueva: 'Nueva2026x' })).toMatchObject({ status: 400, error: 'La contraseña actual no es correcta.' })
+    const cambio = await api('/auth/cambiar-password', { actual: 'Clave2026x', nueva: 'Nueva2026x' })
+    expect(cambio.status).toBe(200)
+    token = otraSesion
+    expect((await api('/estado')).status).toBe(401)
+    token = cambio.sesion.token
+    expect((await api('/estado')).status).toBe(200)
+    expect((await api('/auth/cambiar-password', { actual: 'Nueva2026x', nueva: 'Clave2026x' })).status).toBe(200)
+    await entrar('ana.torres@espol.edu.ec', 'Clave2026x')
   })
 
   it('CP-RF10: registra el reciclaje a nombre de la sesión, no del que diga el navegador', async () => {
@@ -298,9 +323,26 @@ describe('API sobre PostgreSQL', () => {
     expect((await api('/auth/registro', { nombre: 'Otro', correo: r.correo, facultad: '', password: 'OtraClave2026', consentimiento: true })).status).toBe(409)
   })
 
+  it('el dominio del correo decide la universidad del estudiante; los invitados no llevan facultad', async () => {
+    await entrar('admin@universidad.edu.ec')
+    const uni = await api('/admin/cuentas', { nombre: '', usuario: 'ana.ruiz@espol.edu.ec', rol: 'usuario', institucionId: 'inst-ucsg', facultad: 'Educación' })
+    const inv = await api('/admin/cuentas', { nombre: '', usuario: 'ana.ruiz@gmail.com', rol: 'usuario', institucionId: 'inst-espol', facultad: 'Educación' })
+    expect([uni.correo, inv.correo]).toEqual(['ana.ruiz@espol.edu.ec', 'ana.ruiz@gmail.com'])
+    expect((await api('/admin/cuentas', { usuario: 'x@aliado.eco.smart.com', rol: 'usuario' })).status).toBe(400)
+    token = null
+    for (const correo of [uni.correo, inv.correo]) {
+      expect((await api('/auth/registro', { nombre: 'Ana Ruiz', correo, facultad: 'Ingeniería', password: 'MiClave2026', consentimiento: true })).status).toBe(200)
+    }
+    const filas = await db.query(`SELECT correo, institucion_id, facultad FROM usuario WHERE correo LIKE 'ana.ruiz@%' ORDER BY correo`)
+    expect(filas.rows).toEqual([
+      { correo: 'ana.ruiz@espol.edu.ec', institucion_id: 'inst-espol', facultad: 'Ingeniería' },
+      { correo: 'ana.ruiz@gmail.com', institucion_id: 'inst-invitados', facultad: '' },
+    ])
+  })
+
   it('CP-RF25: solo la administración ve y cambia los dominios; nadie se registra con uno que no creó', async () => {
-    expect((await api('/auth/registro', { nombre: 'Intruso', correo: 'yo@administrador.eco.smart.com', facultad: 'F', password: 'Clave2026x', consentimiento: true })).error).toMatch(/aún no existe/)
-    expect((await api('/auth/registro', { nombre: 'Intruso', correo: 'yo@eco.smart.com', facultad: 'F', password: 'Clave2026x', consentimiento: true })).error).toMatch(/aún no existe/)
+    expect((await api('/auth/registro', { nombre: 'Intruso', correo: 'yo@administrador.eco.smart.com', facultad: 'F', password: 'Clave2026x', consentimiento: true })).error).toMatch(/no está habilitado/)
+    expect((await api('/auth/registro', { nombre: 'Intruso', correo: 'yo@eco.smart.com', facultad: 'F', password: 'Clave2026x', consentimiento: true })).error).toMatch(/no está habilitado/)
     await entrar('estudiante@universidad.edu.ec')
     expect((await api('/admin/dominios')).status).toBe(403)
     expect((await api('/admin/cuentas', { nombre: 'X', usuario: 'yo', rol: 'admin' })).status).toBe(403)
@@ -391,6 +433,7 @@ describe('Correos reales por SMTP (RF01, RF02, RNF13)', () => {
   it('CP-RF01: registrarse ya no envía correo de verificación', async () => {
     token = null
     const antes = buzon.length
+    await reservar('luis.mora@espol.edu.ec')
     expect((await api('/auth/registro', { nombre: 'Luis Mora', correo: 'luis.mora@espol.edu.ec', facultad: 'Ingeniería', password: 'Clave2026x', consentimiento: true })).status).toBe(200)
     await correo.repartir()
     expect(buzon.length).toBe(antes)
@@ -450,16 +493,17 @@ describe('Correos reales por SMTP (RF01, RF02, RNF13)', () => {
     }
   })
 
-  it('los correos de las cuentas de demostración llegan al buzón del proyecto', async () => {
+  it('los correos de las cuentas ficticias no se envían: se leen en la bandeja de la página', async () => {
     process.env.CORREO_DEMO_DESTINO = 'proyecto@ejemplo.com'
     try {
+      const antes = buzon.length
       await api('/auth/recuperar', { correo: 'recolector@universidad.edu.ec' })
       await correo.repartir()
-      const m = buzon.at(-1)!
-      expect(m.to).toBe('proyecto@ejemplo.com')
-      expect(m.subject).toBe('[recolector@universidad.edu.ec] Código para cambiar tu contraseña')
-      expect((await api('/salud')).correoDemoReal).toBe(true)
-      expect((await api('/correos')).correos).toEqual([]) // con todo real, la bandeja queda vacía
+      expect(buzon.length).toBe(antes)
+      expect((await api('/salud')).correoDemoReal).toBe(false)
+      const bandeja = (await api('/correos')).correos as { para: string }[]
+      expect(bandeja.some((c) => c.para === 'recolector@universidad.edu.ec')).toBe(true)
+      expect(bandeja.every((c) => correo.esCorreoDeDemostracion(c.para))).toBe(true)
     } finally {
       delete process.env.CORREO_DEMO_DESTINO
     }

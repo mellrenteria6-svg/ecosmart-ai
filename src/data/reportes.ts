@@ -1,14 +1,13 @@
-// Definición de los 8 reportes administrativos. Cada reporte respeta los filtros de
-// fecha, punto y categoría, y sus totales se calculan desde los registros de origen.
+import { VERSION_MODELO } from '../lib/ia-puntaje'
 import type { Db } from './types'
-import { rankingUsuarios } from './analitica'
+import { facultadDe, rankingUsuarios } from './analitica'
 
 export interface Filtros {
-  desde: string // YYYY-MM-DD
-  hasta: string // YYYY-MM-DD
-  puntoId: string // 'todos' o id
-  categoriaId: string // 'todas' o id
-  institucionId: string // 'todas' o id
+  desde: string 
+  hasta: string 
+  puntoId: string 
+  categoriaId: string
+  institucionId: string 
 }
 
 export interface Columna {
@@ -49,7 +48,6 @@ function rango(f: Filtros) {
   return { ini, fin }
 }
 
-/** Usuarios de la universidad filtrada (o todos). */
 function deInstitucion(db: Db, f: Filtros) {
   return (usuarioId: string) => f.institucionId === 'todas' || db.usuarios.find((u) => u.id === usuarioId)?.institucionId === f.institucionId
 }
@@ -230,7 +228,7 @@ export const REPORTES: DefReporte[] = [
             usuario: u.nombre,
             correo: u.correo,
             universidad: db.instituciones.find((i) => i.id === u.institucionId)?.siglas ?? '—',
-            facultad: u.facultad,
+            facultad: facultadDe(u) || '—',
             registros: propios.length,
             validados: val.length,
             puntos: val.reduce((t, r) => t + r.puntosEstimados, 0),
@@ -448,7 +446,7 @@ export const REPORTES: DefReporte[] = [
         filas,
         resumen: [
           { etiqueta: 'Precisión global', valor: pct(ac, dec) },
-          { etiqueta: 'Modelo', valor: db.config.modeloVersion },
+          { etiqueta: 'Modelo', valor: VERSION_MODELO },
           { etiqueta: 'Meta (RNF11)', valor: 'F1 ≥ 85 %' },
         ],
       }
@@ -456,16 +454,13 @@ export const REPORTES: DefReporte[] = [
   },
 ]
 
-// ---------------------------------------------------------------------------
-// Exportación
-// ---------------------------------------------------------------------------
+
 
 function celdaCsv(v: string | number | undefined) {
   const t = v === undefined ? '' : String(v)
   return /[";\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t
 }
 
-/** CSV separado por punto y coma (Excel en español) con BOM para respetar tildes. */
 export function aCsv(def: DefReporte, res: ResultadoReporte, filtros: Filtros, descripcionFiltros: string) {
   const lineas = [
     `EcoSmart AI - Reporte ${def.numero}: ${def.titulo}`,

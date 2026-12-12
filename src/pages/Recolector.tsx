@@ -1,12 +1,12 @@
-// R01–R04: puntos asignados, pendientes, revisión individual y lotes cerrados.
 import { useMemo, useState } from 'react'
 import { asignacionVigente, cerrarLote, puntosAsignados, useStore } from '../data/store'
 import type { Decision } from '../data/store'
 import type { Db, Reciclaje, Usuario } from '../data/types'
 import { ImagenReciclaje } from '../components/Visual'
-import { Alerta, Campo, Encabezado, EstadoBadge, Stat, Vacio, useAccion } from '../components/ui'
+import { Avatar } from '../components/FotoPerfil'
+import { Alerta, Campo, Encabezado, EnlaceVolver, EntradaNumero, EstadoBadge, Stat, Vacio, useAccion } from '../components/ui'
 import { ETIQUETA_RECICLAJE, fmtFechaHora, fmtPct, hace } from '../lib/formato'
-import { navegar } from '../lib/router'
+import { volverAtras } from '../lib/router'
 
 export function PuntosRecolector({ usuario }: { usuario: Usuario }) {
   const { db } = useStore()
@@ -84,7 +84,7 @@ export function PendientesPunto({ usuario, puntoId }: { usuario: Usuario; puntoI
     return (
       <div className="pagina">
         <Alerta tono="error" titulo="Sin asignación vigente">Solo puedes ver y validar los puntos que tienes asignados.</Alerta>
-        <a href="#/rec">← Volver a mis puntos</a>
+        <EnlaceVolver porDefecto="#/rec" className="">← Volver</EnlaceVolver>
       </div>
     )
   }
@@ -165,7 +165,8 @@ export function PendientesPunto({ usuario, puntoId }: { usuario: Usuario; puntoI
                     <ImagenReciclaje reciclaje={r} alt={`Foto de ${nombreCat(db, r.categoriaId)}`} className="miniatura miniatura-lg" />
                     <div className="lote-info">
                       <b>{nombreCat(db, r.categoriaId)}</b>
-                      <small>
+                      <small className="persona-celda">
+                        {dueno && <Avatar usuario={dueno} chico />}
                         {dueno?.nombre} · {hace(r.creadoEn)} · IA {fmtPct(r.confianzaIa)}
                       </small>
                       <small>
@@ -181,7 +182,7 @@ export function PendientesPunto({ usuario, puntoId }: { usuario: Usuario; puntoI
                         <>
                           <label className="mini-campo">
                             <span>Cantidad final ({r.unidad})</span>
-                            <input className="input input-sm" type="number" step={r.unidad === 'kg' ? 0.5 : 1} value={f.cantidad} onChange={(e) => actualizar(r, { cantidad: Number(e.target.value) })} />
+                            <EntradaNumero className="input input-sm" step={r.unidad === 'kg' ? 0.5 : 1} valor={f.cantidad} onValor={(n) => actualizar(r, { cantidad: n })} />
                           </label>
                           {cambiada && <input className="input input-sm" placeholder="Motivo de la corrección" value={f.motivo} onChange={(e) => actualizar(r, { motivo: e.target.value })} aria-label="Motivo de la corrección de cantidad" />}
                         </>
@@ -236,7 +237,7 @@ export function RevisionIndividual({ usuario, reciclajeId }: { usuario: Usuario;
     const ok = await ejecutar(() =>
       cerrarLote(usuario.id, r!.puntoId, [accion === 'validar' ? { reciclajeId: r!.id, accion, cantidadFinal: cantidad, motivoCantidad: motivo } : { reciclajeId: r!.id, accion, motivoRechazo }], true),
     )
-    if (ok) navegar(volver.slice(1))
+    if (ok) volverAtras(volver)
   }
 
   return (
@@ -251,7 +252,10 @@ export function RevisionIndividual({ usuario, reciclajeId }: { usuario: Usuario;
           <EstadoBadge estado={r.estado} etiqueta={ETIQUETA_RECICLAJE[r.estado]} />
           <dl className="dl">
             <dt>Usuario</dt>
-            <dd>{dueno?.nombre}</dd>
+            <dd className="persona-celda">
+              {dueno && <Avatar usuario={dueno} chico />}
+              {dueno?.nombre}
+            </dd>
             <dt>Registrado</dt>
             <dd>{fmtFechaHora(r.creadoEn)}</dd>
             <dt>Propuesta IA</dt>
@@ -274,7 +278,7 @@ export function RevisionIndividual({ usuario, reciclajeId }: { usuario: Usuario;
           {abierto ? (
             <div className="form">
               <Campo etiqueta={`Cantidad confirmada (${r.unidad})`}>
-                {(id) => <input id={id} className="input" type="number" step={r.unidad === 'kg' ? 0.5 : 1} value={cantidad} onChange={(e) => setCantidad(Number(e.target.value))} />}
+                {(id) => <EntradaNumero id={id} className="input" step={r.unidad === 'kg' ? 0.5 : 1} valor={cantidad} onValor={(n) => setCantidad(n)} />}
               </Campo>
               {cantidad !== r.cantidadReportada && (
                 <Campo etiqueta="Motivo de la corrección">

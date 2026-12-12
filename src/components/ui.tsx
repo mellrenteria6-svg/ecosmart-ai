@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { InputHTMLAttributes, ReactNode } from 'react'
 import { TONO_ESTADO } from '../lib/formato'
 import type { Tono } from '../lib/formato'
+import { volverAtras } from '../lib/router'
 
 export function Badge({ tono = 'neutral', children }: { tono?: Tono; children: ReactNode }) {
   return <span className={`badge badge-${tono}`}>{children}</span>
@@ -35,9 +36,7 @@ export function Encabezado({ titulo, descripcion, acciones, volver }: { titulo: 
     <div className="encabezado">
       <div>
         {volver && (
-          <a className="enlace-volver" href={volver}>
-            ← Volver
-          </a>
+          <EnlaceVolver porDefecto={volver}>← Volver</EnlaceVolver>
         )}
         <h1>{titulo}</h1>
         {descripcion && <p className="encabezado-desc">{descripcion}</p>}
@@ -76,6 +75,94 @@ export function Campo({ etiqueta, ayuda, children }: CampoProps) {
         </small>
       )}
     </div>
+  )
+}
+
+type EntradaNumeroProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'value' | 'onChange' | 'min'> & {
+  valor: number
+  onValor: (n: number) => void
+  /** Valor más bajo permitido (por defecto 0: nunca negativos). */
+  min?: number
+}
+
+/**
+ * Casilla de números que no acepta negativos.
+ * Guarda lo escrito como texto: así se puede borrar la casilla y escribir otro número
+ * sin que quede un 0 pegado delante ("01", "025").
+ */
+export function EntradaNumero({ valor, onValor, min = 0, step, onBlur, ...resto }: EntradaNumeroProps) {
+  const [texto, setTexto] = useState(String(valor))
+  const [error, setError] = useState('')
+  const decimales = step !== undefined && !Number.isInteger(Number(step))
+  const errorId = useId()
+
+  // Si el valor cambia desde fuera (por ejemplo, al limpiar el formulario), se muestra el nuevo.
+  useEffect(() => {
+    // Si la casilla está vacía porque la persona la borró, se deja vacía (sin poner un 0).
+    setTexto((t) => ((t === '' && valor === min) || (t !== '' && Number(t) === valor) ? t : String(valor)))
+  }, [valor, min])
+
+  return (
+    <>
+      <input
+        {...resto}
+        type="number"
+        inputMode={decimales ? 'decimal' : 'numeric'}
+        min={min}
+        step={step}
+        value={texto}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={[resto['aria-describedby'], error ? errorId : undefined].filter(Boolean).join(' ') || undefined}
+        onKeyDown={(e) => {
+          if (['-', '+', 'e', 'E'].includes(e.key) || (!decimales && [',', '.'].includes(e.key))) {
+            e.preventDefault()
+            setError(e.key === '-' ? 'No se permiten números negativos.' : decimales ? 'Escribe solo números.' : 'Escribe un número entero, sin decimales.')
+          }
+          resto.onKeyDown?.(e)
+        }}
+        onChange={(e) => {
+          const crudo = e.target.value
+          // Texto que no es un número (por ejemplo "5-", pegado o desde el teclado del celular):
+          // se devuelve lo que había y se avisa.
+          if (crudo === '' && e.target.validity.badInput) {
+            setError('No se permiten números negativos ni letras.')
+            e.target.value = texto
+            return
+          }
+          if (crudo === '') {
+            setTexto('')
+            onValor(min)
+            return
+          }
+          const n = Number(crudo)
+          if (Number.isNaN(n) || n < 0) {
+            setError('No se permiten números negativos.')
+            return
+          }
+          if (n < min) setError(`El valor mínimo es ${min}.`)
+          else setError('')
+          const limpio = crudo.replace(/^0+(?=\d)/, '')
+          // Si el número no cambió (86 → 086), React no vuelve a dibujar la casilla:
+          // por eso se quita el 0 de adelante directamente.
+          if (limpio !== crudo) e.target.value = limpio
+          setTexto(limpio)
+          onValor(n)
+        }}
+        onBlur={(e) => {
+          if (texto === '' || Number(texto) < min) {
+            setTexto(String(min))
+            onValor(min)
+            setError('')
+          }
+          onBlur?.(e)
+        }}
+      />
+      {error && (
+        <small id={errorId} className="campo-error" role="alert">
+          {error}
+        </small>
+      )}
+    </>
   )
 }
 
@@ -160,5 +247,22 @@ export function Puntos({ valor, signo = false }: { valor: number; signo?: boolea
       {signo ? (valor >= 0 ? '+' : '−') : valor < 0 ? '−' : ''}
       {texto} <small>pts</small>
     </span>
+  )
+}
+
+/** Enlace "Volver": regresa a la página donde estaba la persona; si entró directo, va a `porDefecto`. */
+export function EnlaceVolver({ porDefecto, children, className = 'enlace-volver' }: { porDefecto: string; children: ReactNode; className?: string }) {
+  return (
+    <a
+      className={className}
+      href={porDefecto}
+      onClick={(e) => {
+        if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return
+        e.preventDefault()
+        volverAtras(porDefecto)
+      }}
+    >
+      {children}
+    </a>
   )
 }

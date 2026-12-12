@@ -16,7 +16,7 @@ const modulos = [
     titulo: 'Módulo de Acceso y Correo',
     comps: [
       { nombre: 'Auth Service', archivo: 'server/auth.ts', prov: 'IAutenticacion',
-        provOps: ['registrar(datos)', 'iniciarSesion(correo, password)', 'cerrarSesion(usuarioId)', 'solicitarRestablecimiento(correo)', 'restablecerPassword(correo, codigo, password)', 'crearCuentaInterna(adminId, datos)'],
+        provOps: ['registrar(datos)', 'iniciarSesion(correo, password)', 'cerrarSesion(usuarioId)', 'solicitarRestablecimiento(correo)', 'restablecerPassword(correo, codigo, password)', 'cambiarPassword(usuarioId, actual, nueva)', 'crearCuentaInterna(adminId, datos)'],
         ...persistencia },
       { nombre: 'Correo Service', archivo: 'server/correo.ts', prov: 'ICorreo',
         provOps: ['repartir()', 'avisarCartero()', 'armarCorreo(fila)', 'enlaceCompleto(enlace)', 'destinoDemostracion()'],
@@ -76,7 +76,7 @@ const modulos = [
     titulo: 'Módulo de Usuarios y Puntos (Administración)',
     comps: [
       { nombre: 'Usuario Service', archivo: 'src/data/store.ts', prov: 'IUsuario',
-        provOps: ['cambiarRol(adminId, usuarioId, rol)', 'cambiarBloqueo(adminId, usuarioId, bloquear, motivo)', 'guardarInstitucion(adminId, datos)', 'institucionParaRegistro(db, correo)', 'eliminarMiCuenta(password)'],
+        provOps: ['cambiarRol(adminId, usuarioId, rol)', 'cambiarBloqueo(adminId, usuarioId, bloquear, motivo)', 'guardarInstitucion(adminId, datos)', 'guardarDominiosInternos(dominios)', 'eliminarMiCuenta(password)'],
         req: 'ISesiones', reqArchivo: 'server/auth.ts', reqOps: ['usuarioDeToken(token)', 'comprobarPassword(usuarioId, password)', 'invalidarCredenciales(usuarioId)'] },
       { nombre: 'Punto Service', archivo: 'src/data/store.ts, Visual.tsx', prov: 'IPunto',
         provOps: ['guardarPunto(adminId, datos)', 'puntoPorCodigo(codigo)', 'enlaceQr(codigo)', 'Qr(valor, tamano, etiqueta)', 'MapaCampus(puntos, seleccionado)'],
@@ -115,7 +115,7 @@ const modulos = [
         provOps: ['cargarUsuarios(cliente)', 'cargarDb(cliente)', 'guardarCambios(cliente, antes, despues)', 'leerFoto(id)'],
         req: 'Pool (pg)', reqArchivo: '«external» PostgreSQL 18', reqOps: ['connect()', 'query(sql, valores)', 'release()'] },
       { nombre: 'Migraciones', archivo: 'server/migrar.ts', prov: 'IMigracion',
-        provOps: ['npm run db:migrar', 'instalar schema.sql y seed.sql (base vacía)', 'aplicar db/migraciones/002 … 011', 'anotar en migracion_aplicada'],
+        provOps: ['npm run db:migrar', 'instalar schema.sql y seed.sql (base vacía)', 'aplicar db/migraciones/002 … 014', 'anotar en migracion_aplicada'],
         req: 'Pool (pg)', reqArchivo: '«external» PostgreSQL 18', reqOps: ['connect()', 'query(sql)', 'end()'] },
     ],
   },
@@ -125,7 +125,7 @@ const modulos = [
     comps: [
       { nombre: 'Worker de IA', archivo: 'src/lib/ia.worker.ts', prov: 'IMensajesWorker',
         provOps: ["onmessage({ tipo: 'precargar' })", "onmessage({ tipo: 'clasificar', imagen })", "postMessage({ tipo: 'progreso' | 'listo' | 'resultado' | 'error' })", 'cargar()'],
-        req: 'Transformers.js', reqArchivo: '«external» Hugging Face (modelo CLIP)', reqOps: ['AutoProcessor.from_pretrained(modelo)', 'CLIPVisionModelWithProjection.from_pretrained(modelo)', 'RawImage.fromURL(imagen)'] },
+        req: 'Transformers.js', reqArchivo: 'copia local public/ia-local (o Hugging Face)', reqOps: ['AutoProcessor.from_pretrained(modelo)', 'CLIPVisionModelWithProjection.from_pretrained(modelo)', 'RawImage.fromBlob(imagen)'] },
       { nombre: 'Service Worker', archivo: 'public/sw.js', prov: 'IServiceWorker',
         provOps: ['install(evento)', 'activate(evento)', 'fetch(evento)', 'push(evento)', 'notificationclick(evento)'],
         req: 'APIs del navegador', reqArchivo: '«external» Cache Storage y Notificaciones', reqOps: ['caches.open(nombre)', 'caches.match(peticion)', 'registration.showNotification(titulo, opciones)', 'clients.openWindow(url)'] },

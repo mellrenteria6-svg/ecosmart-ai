@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { cambiarAnonimatoRanking, useStore } from '../data/store'
-import { ETIQUETA_PERIODO, impactoUsuario, insigniasUsuario, rankingFacultades, rankingUniversidades, rankingUsuarios } from '../data/analitica'
+import { Avatar } from '../components/FotoPerfil'
+import { ETIQUETA_PERIODO, facultadDe, impactoUsuario, insigniasUsuario, rankingFacultades, rankingUniversidades, rankingUsuarios } from '../data/analitica'
 import type { Periodo } from '../data/analitica'
 import type { Usuario } from '../data/types'
 import { Encabezado, Vacio } from '../components/ui'
@@ -114,13 +115,14 @@ export function EcoRanking({ usuario }: { usuario: Usuario }) {
               {filas.map((f) => (
                 <li key={f.usuario.id} className={f.usuario.id === usuario.id ? 'soy-yo' : ''}>
                   <span className="rk-pos">{f.posicion}</span>
+                  <Avatar usuario={f.usuario.rankingAnonimo && f.usuario.id !== usuario.id ? { nombre: f.nombrePublico } : f.usuario} />
                   <div className="rk-info">
                     <b>
                       {f.nombrePublico}
                       {f.usuario.id === usuario.id && <span className="badge badge-ok">Tú</span>}
                     </b>
                     <small>
-                      {f.usuario.rankingAnonimo ? 'Facultad oculta' : f.usuario.facultad}
+                      {f.usuario.rankingAnonimo ? 'Facultad oculta' : facultadDe(f.usuario) || 'Invitado'}
                       {alcance === 'todas' && ` · ${db.instituciones.find((i) => i.id === f.usuario.institucionId)?.siglas ?? ''}`} · {f.reciclajes} reciclajes
                     </small>
                   </div>

@@ -17,10 +17,13 @@
     "test:watch": "vitest",
     "verificar": "npm run lint && npm run typecheck:servidor && npm test && npm run build",
     "db:migrar": "tsx --env-file=server/.env server/migrar.ts",
+    "muestra:cargar": "node --env-file=server/.env scripts/datos-de-muestra.mjs cargar",
+    "muestra:borrar": "node --env-file=server/.env scripts/datos-de-muestra.mjs borrar",
     "ia:embeddings": "tsx scripts/generar-embeddings-ia.ts",
     "ia:evaluar": "tsx scripts/evaluar-ia.ts",
     "ia:entrenar": "tsx scripts/entrenar-ia.ts",
-    "start": "tsx server/migrar.ts && tsx server/index.ts"
+    "start": "tsx server/migrar.ts && tsx server/index.ts",
+    "ia:preparar": "node scripts/preparar-ia.mjs"
   },
   "dependencies": {
     "@huggingface/transformers": "^4.3.2",

@@ -10,13 +10,14 @@ Proyecto de **Diseño de Sistemas / Ingeniería de Software II** (noviembre de 2
 
 | Rol | Funciones |
 |---|---|
-| Usuario | Registro con correo universitario, reciclaje con QR + foto + IA, saldo e historial, recompensas y canjes, EcoRanking, impacto ambiental, insignias, eliminar cuenta |
+| Usuario | Registro libre como invitado con cualquier correo (los de universidad, creados por la administración), reciclaje con QR + foto + IA, saldo e historial, recompensas y canjes, EcoRanking, impacto ambiental, insignias, eliminar cuenta |
 | Recolector | Puntos asignados, validación por lotes, revisión individual, corrección de cantidades con motivo |
 | Aliado | Resumen de sus canjes, publicar sus recompensas, validar y entregar solo sus códigos |
-| Administrador | Dashboard, puntos y QR imprimibles, asignaciones, categorías versionadas, recompensas, entrega de canjes, usuarios, universidades, 8 reportes (CSV/PDF), alertas antifraude, auditoría |
+| Administrador | Crea los correos de todas las cuentas, dashboard, puntos y QR imprimibles, asignaciones, categorías versionadas, recompensas, entrega de canjes, usuarios, universidades, 8 reportes (CSV/PDF), alertas antifraude, auditoría |
 
 - **IA:** CLIP ViT-B/32 cuantizado que corre en el navegador (Web Worker), con clasificación *zero-shot* en 6 categorías.
-- **Varias universidades:** DEMO, ESPOL, ECOTEC, UCSG y UEES, cada una con sus dominios de correo. Cualquier otro correo se registra en el grupo **Invitados** (también debe verificarse); si la administración lo desactiva, solo se aceptan correos universitarios.
+- **Quién puede registrarse:** cualquier persona con su propio correo entra como **invitada** (recicla y canjea, sin universidad ni facultad). Los correos con el dominio de una universidad del programa (por ejemplo `@espol.edu.ec`) y los del personal (`@recolector.eco.smart.com`, `@aliado.eco.smart.com`, `@administrador.eco.smart.com`) solo se registran si la administración los creó antes en *Usuarios → Crear cuenta*. Al registrarse, cada persona elige su propia contraseña; no hay códigos de verificación.
+- **Varias universidades:** DEMO, ESPOL, ECOTEC, UCSG y UEES, para el EcoRanking. La universidad sale del dominio del correo y solo entonces se pide la facultad; quien no pertenece a ninguna queda en **Invitados**.
 - **Sin conexión:** los reciclajes se guardan en una cola local y se sincronizan al volver la red.
 - **Avisos push:** el usuario puede activar notificaciones del navegador; si no da permiso, los avisos siguen en la app.
 - **Privacidad:** fotos visibles solo para su titular, el recolector asignado y la administración, borradas a los 90 días; eliminación de cuenta con anonimización.
@@ -51,7 +52,7 @@ npm run dev:bd
 
 En Windows, si PowerShell bloquea `npm`, usa `npm.cmd`. También puedes dar doble clic a **`Iniciar EcoSmart.cmd`**: prende el servidor y la página y abre el navegador.
 
-**Correos reales** (verificación, código de acceso y recuperación de contraseña): sin configurar, llegan a la bandeja simulada. Para enviarlos de verdad desde Gmail (con [contraseña de aplicación](https://myaccount.google.com/apppasswords)) o desde [Brevo](https://www.brevo.com) (gratis, 300 al día, sin contraseña de aplicación):
+**Correos reales** (código para cambiar la contraseña; las cuentas ficticias de demostración nunca reciben correos reales: sus códigos se leen en la *Bandeja de correo simulada* `/#/correo`, ver `src/data/cuentas-demo.ts`): sin configurar, llegan a la bandeja simulada. Para enviarlos de verdad desde Gmail (con [contraseña de aplicación](https://myaccount.google.com/apppasswords)) o desde [Brevo](https://www.brevo.com) (gratis, 300 al día, sin contraseña de aplicación):
 
 ```bash
 powershell -ExecutionPolicy Bypass -File server\configurar-correo.ps1
@@ -66,9 +67,11 @@ npm run db:migrar
 node --env-file=server/.env scripts/crear-admin.mjs
 ```
 
-Desde el panel de administración (*Usuarios*) cambias el rol de cualquier persona y, con **Crear cuenta**, reservas un correo interno con el dominio de su rol (por defecto `@eco.smart.com`, `@recolector.eco.smart.com`, `@aliado.eco.smart.com` y `@administrador.eco.smart.com`, configurables en *Dominios*). La persona entra a *Regístrate* con ese correo y pone su propia contraseña; nadie puede registrarse con un correo interno que la administración no creó.
+Desde el panel de administración (*Usuarios*) cambias el rol de cualquier persona y, con **Crear cuenta**, reservas un correo interno con el dominio de su rol (por defecto `@eco.smart.com`, `@recolector.eco.smart.com`, `@aliado.eco.smart.com` y `@administrador.eco.smart.com`, configurables en *Dominios*). La persona entra a *Crear cuenta* con ese correo y pone su propia contraseña; los correos de universidad y del personal solo se registran si la administración los creó; cualquier otro correo entra como invitado. A los estudiantes la administración les puede dar su correo completo: si el dominio es de una universidad del programa (por ejemplo `@espol.edu.ec`), quedan en esa universidad y se les pide la facultad; si no, quedan en **Invitados**. Quien queda en **Invitados** no lleva facultad y no aparece en los rankings de facultades ni de universidades.
 
 **Códigos:** registrarse e iniciar sesión no piden código ni enlace de verificación (decisión del equipo, se aparta de RF01 y RNF13). El único código de 6 dígitos es el de **cambiar la contraseña**; el de las cuentas internas y de demostración llega al correo del proyecto. La pantalla de ingreso ya no muestra las cuentas de demostración en este modo.
+
+**Datos de muestra (para la demostración):** `npm.cmd run muestra:cargar` agrega 64 estudiantes ficticios con reciclajes, lotes, canjes y alertas de los últimos 9 meses, para que los reportes y el EcoRanking no se vean vacíos. También crea tres cuentas para mostrar cada rol, que se activan en *Crear cuenta* eligiendo una contraseña: `sofia.andrade@ecotec.edu.ec` (estudiante), `marco.villamar@recolector.eco.smart.com` (recolector del punto *Edificio de aulas*, ECO-AUL-05) y `fruta.fresca@aliado.eco.smart.com` (aliado con la recompensa *Jugo natural*). Todo lo ficticio usa correos `@muestra.eco.smart.com` o esas tres cuentas; `npm.cmd run muestra:borrar` lo quita y la base vuelve a quedar como estaba.
 
 Cuentas de demostración (contraseña `EcoSmart2026`; en la pantalla de ingreso solo aparecen en el modo sin servidor): `estudiante@universidad.edu.ec`, `recolector@universidad.edu.ec`, `admin@universidad.edu.ec` y `aliado@universidad.edu.ec`. Sin correo real, el código para cambiar la contraseña aparece en la *Bandeja de correo simulada* (`/#/correo`).
 
